@@ -41,7 +41,7 @@ const mockPins: MockPin[] = [
 ]
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value))
-const COOLDOWN = 1200
+const COOLDOWN = 1000
 const LENS_RADIUS = 150
 const LENS_ZOOM = 1.8
 const RED_SIZE = 640
@@ -73,6 +73,7 @@ export function PropertyIntro() {
   const [isTouch, setIsTouch] = useState(() => window.matchMedia('(hover: none), (pointer: coarse)').matches)
   const [navVisible, setNavVisible] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [moreVisible, setMoreVisible] = useState(false)
+  const [browseReady, setBrowseReady] = useState(false)
   const [selected, setSelected] = useState<IntroHome | null>(null)
   const [booked, setBooked] = useState(false)
 
@@ -90,6 +91,7 @@ export function PropertyIntro() {
   }
 
   const handleSeeMore = () => {
+    if (performance.now() < untilRef.current) return
     untilRef.current = 0
     setMoreVisible(false)
     const target = document.getElementById('properties')
@@ -266,6 +268,7 @@ export function PropertyIntro() {
       const o = clamp(s / 0.14)
       const f = clamp((s - 0.82) / 0.12)
       const g = f * f * (3 - 2 * f)
+      stage.classList.toggle('carousel', f > 0)
       const scrollZoom = 1 + s * 0.8
       const folderOffsetY = o * 0.14 * stageH
       const folderHeightPx = (0.16 + o * 0.08) * stageH
@@ -484,14 +487,17 @@ export function PropertyIntro() {
       if (armed && window.scrollY >= at) {
         armed = false
         untilRef.current = now + COOLDOWN
+        setMoreVisible(true)
+        setBrowseReady(false)
         window.clearTimeout(cue)
-        cue = window.setTimeout(() => setMoreVisible(true), COOLDOWN / 2)
+        cue = window.setTimeout(() => setBrowseReady(true), COOLDOWN)
       }
       if (now < untilRef.current && window.scrollY > at + 1) {
         window.scrollTo(0, at)
       } else if (window.scrollY < at - 40 || window.scrollY > at + 80) {
         window.clearTimeout(cue)
         setMoreVisible(false)
+        setBrowseReady(false)
       }
       wake()
     }
@@ -596,8 +602,8 @@ export function PropertyIntro() {
         <SiteHeader />
       </div>
 
-      <button type="button" className={`intro-more${moreVisible ? ' is-visible' : ''}`} onClick={handleSeeMore}>
-        See more<span aria-hidden="true">↓</span>
+      <button type="button" className={`intro-more${moreVisible ? ' is-visible' : ''}`} onClick={handleSeeMore} disabled={!browseReady}>
+        <span className="intro-more-label">Browse properties</span><span className="intro-more-arrow" aria-hidden="true">↗</span>
       </button>
 
       <div className="intro-track" ref={trackRef}>

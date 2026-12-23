@@ -44,10 +44,15 @@ nav.on{transform:none;visibility:visible}
 nav b{margin-right:auto;font-size:1.2rem}
 nav a{margin:0;padding:0;background:none;color:inherit}
 @media(prefers-reduced-motion:reduce){nav{position:static;transform:none;visibility:visible;transition:none}}
-.more{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));translate:-50% 0;margin:0;z-index:9;background:var(--card);color:var(--ink);border:0;border-radius:30px;box-shadow:0 4px 16px #0005;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
-.more.on{opacity:1;visibility:visible}
-.more span{display:inline-block;margin-left:8px;animation:nudge 1s ease-in-out infinite}
-@keyframes nudge{50%{transform:translateY(6px)}}
+.more{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));translate:-50% 0;display:inline-flex;align-items:center;justify-content:center;gap:14px;min-width:230px;min-height:56px;margin:0;z-index:9;overflow:hidden;isolation:isolate;padding:14px 24px;background:linear-gradient(115deg,#ab153d 0%,#d12c54 29%,#6946b2 65%,#2359b2 100%);background-size:220% 220%;color:#fff;border:0;border-radius:100px;box-shadow:0 10px 28px #19276047;opacity:0;visibility:hidden;white-space:nowrap;animation:browse-flow 6s ease-in-out infinite alternate;transition:opacity .3s,visibility .3s,box-shadow .25s}
+.more.on{opacity:1;visibility:visible;animation-play-state:running}
+.more::before{content:"";position:absolute;inset:-100% -35%;z-index:-1;border-radius:42%;background:linear-gradient(115deg,transparent 30%,#ffffff29 50%,transparent 70%);transform:translateX(-65%) rotate(-12deg);animation:browse-sheen 5.5s ease-in-out infinite}
+.more,.more::before{animation-play-state:paused}.more.on::before{animation-play-state:running}
+.more:disabled{cursor:wait}.more:hover:not(:disabled){box-shadow:0 14px 32px #19276061}.more:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.more .arrow{font-size:1.25em;line-height:1}
+@keyframes browse-flow{to{background-position:100% 70%}}
+@keyframes browse-sheen{50%,100%{transform:translateX(65%) rotate(-12deg)}}
+@media(prefers-reduced-motion:reduce){.more,.more::before{animation:none}}
 .stage .shot{filter:brightness(calc(1 - var(--g,0)*.65))}
 .stage .shot:hover,.stage .shot:focus-visible{filter:brightness(calc(1 - var(--g,0)*.45))}
 .line.mid{font-size:1.2em}
@@ -61,7 +66,7 @@ nav a{margin:0;padding:0;background:none;color:inherit}
 </style>
 </head>
 <body>
-<button class="more">See more<span aria-hidden="true">↓</span></button>
+<button class="more" disabled><span>Browse properties</span><span class="arrow" aria-hidden="true">↗</span></button>
 <div class="track">
   <div class="stage">
     <h1>
@@ -74,7 +79,7 @@ nav a{margin:0;padding:0;background:none;color:inherit}
   </div>
 </div>
 <section id="listings">
-  <h2>Ready to look closer?</h2><p>Illustrative sample properties.</p><a href="/home#listings">Browse all properties</a>
+  <h2>Ready to look closer?</h2><a href="/#properties">Browse all properties</a>
   <div class="grid"></div>
 </section>
 <dialog><div class="pic"></div><h3></h3><p></p><button class="book">Book a viewing</button><button class="close">Close</button></dialog>
@@ -155,18 +160,18 @@ function turn(now){
   requestAnimationFrame(turn);
 }
 if(!still)requestAnimationFrame(turn);
-// cooldown: hold the page briefly when the navbar first appears (scrolling up stays free)
-const COOLDOWN=1200;
+// Pause at the fully revealed intro for one second before entering listings.
+const COOLDOWN=1000;
 const stopAt=()=>track.offsetTop+(track.offsetHeight-innerHeight)*.94;
 let armed=scrollY<stopAt(),until=0;
 const more=document.querySelector('.more');
 let cue=0;
-more.onclick=()=>{until=0;window.top.location.href='/home#listings'};
+more.onclick=()=>{if(performance.now()<until)return;window.top.location.href='/#properties'};
 if(!still){
   addEventListener('scroll',()=>{
     const at=stopAt(),now=performance.now();
     if(scrollY<at-innerHeight*.3)armed=true;
-    if(armed&&scrollY>=at){armed=false;until=now+COOLDOWN;cue=setTimeout(()=>more.classList.add('on'),COOLDOWN/2)}
+    if(armed&&scrollY>=at){armed=false;until=now+COOLDOWN;more.disabled=true;more.classList.add('on');clearTimeout(cue);cue=setTimeout(()=>{more.disabled=false},COOLDOWN)}
     if(now<until&&scrollY>at+1)scrollTo(0,at);
     // hide the cue once they move on, either way
     else if(scrollY<at-40||scrollY>at+80){clearTimeout(cue);more.classList.remove('on')}
