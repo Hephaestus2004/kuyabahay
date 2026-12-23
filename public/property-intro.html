@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kuya Bahay — Find your dream property</title>
+<base target="_top">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5f7fc;--ink:#102b61;--card:#fff;--mark:#2454a0;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1530;--ink:#f5f7fc;--card:#121f42;--mark:#2454a0;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0c1530;--ink:#f5f7fc;--card:#121f42;--mark:#2454a0;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif}
+.track{height:800vh}
+.stage{position:sticky;top:0;height:100vh;overflow:hidden;text-align:center;background:var(--bg)}
+h1{font-size:clamp(2.4rem,8vw,6rem);line-height:1.05;letter-spacing:-.02em}
+.line{position:absolute;left:0;right:0;z-index:5;color:#fff;mix-blend-mode:difference;pointer-events:none}
+.top{bottom:calc(50% + 10vh)}.bottom{top:calc(50% + 10vh);transform:translateY(calc(var(--o,0)*(1 - var(--g,0))*17vh))}
+.mid{top:50%;transform:translateY(-50%);opacity:var(--g,0)}
+@media(prefers-reduced-motion:reduce){.line.mid{display:none}}
+.folder{position:absolute;left:50%;top:50%;width:min(86vw,620px);height:16vh;transform:translate(-50%,calc(-50% + var(--o,0)*14vh));height:calc(16vh + var(--o,0)*8vh);perspective:900px}
+.back,.flap{position:absolute;inset:0;background:var(--mark);border-radius:4px 14px 14px 14px}
+.back{filter:brightness(.82)}
+.back::before{content:"";position:absolute;bottom:100%;left:0;width:38%;height:22px;background:inherit;border-radius:12px 12px 0 0}
+.flap{z-index:3;display:grid;place-items:center;transform-origin:bottom;transform:rotateX(calc(var(--o,0)*-32deg));color:#fff}
+.shot{position:absolute;left:5%;width:90%;bottom:6%;height:44vh;z-index:2;background:#fff;color:#102b61;padding:10px;border-radius:8px;box-shadow:0 10px 30px #0004;text-align:left;display:flex;flex-direction:column;gap:8px}
+.pic{flex:1;min-height:0;background:var(--sky) center/cover;position:relative;overflow:hidden}
+.pic.draw::after{content:"";position:absolute;inset:25% 22% 0;background:var(--house);clip-path:polygon(0 40%,50% 0,100% 40%,100% 100%,0 100%)}
+.hint{position:absolute;left:0;right:0;bottom:16px;opacity:calc(1 - var(--o,0)*4)}
+section{padding:80px 16px;text-align:center}
+a{display:inline-block;margin-top:20px;padding:14px 26px;background:var(--ink);color:var(--bg);border-radius:6px;text-decoration:none}
+@media(prefers-reduced-motion:reduce){.track,.stage{height:auto}.stage{position:static;padding:32px 16px}.line,.folder,.shot{position:static;transform:none;margin:12px auto}.folder{height:auto}.back,.flap{position:static;transform:none}.back,.hint{display:none}.shot{height:300px}}
+.shot{cursor:pointer;will-change:transform;backface-visibility:hidden}
+dialog{margin:auto;width:min(92vw,720px);border:0;border-radius:10px;padding:14px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#000b}
+dialog .pic{height:50vh}dialog h3{margin:12px 0 4px}
+button{font:inherit;padding:12px 18px;margin:12px 8px 0 0;border-radius:6px;border:1px solid;background:none;color:inherit;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;max-width:1100px;margin:24px auto 0;text-align:left}
+.grid .shot{position:static;width:auto;height:240px;margin:0}
+.flap,.mid{text-transform:uppercase}
+nav{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:calc(12px + env(safe-area-inset-top,0px)) 20px 12px;background:var(--card);box-shadow:0 2px 12px #0003;transform:translateY(-100%);visibility:hidden;transition:transform .35s,visibility .35s}
+nav.on{transform:none;visibility:visible}
+nav b{margin-right:auto;font-size:1.2rem}
+nav a{margin:0;padding:0;background:none;color:inherit}
+@media(prefers-reduced-motion:reduce){nav{position:static;transform:none;visibility:visible;transition:none}}
+.more{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));translate:-50% 0;margin:0;z-index:9;background:var(--card);color:var(--ink);border:0;border-radius:30px;box-shadow:0 4px 16px #0005;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+.more.on{opacity:1;visibility:visible}
+.more span{display:inline-block;margin-left:8px;animation:nudge 1s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateY(6px)}}
+.stage .shot{filter:brightness(calc(1 - var(--g,0)*.65))}
+.stage .shot:hover,.stage .shot:focus-visible{filter:brightness(calc(1 - var(--g,0)*.45))}
+.line.mid{font-size:1.2em}
+.lit .line{mix-blend-mode:normal;text-shadow:0 1px 4px #000c,0 0 20px #000a}
+.lit .line.mid{text-shadow:none;filter:drop-shadow(0 2px 6px #000c)}
+.lit .p{background:linear-gradient(90deg,#ff4d5e,#3d7bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.u{position:relative;display:inline-block}
+.u::after{content:"";position:absolute;left:0;right:0;bottom:-.06em;height:.09em;border-radius:1em;background:linear-gradient(90deg,#ff4d5e,#3d7bff);transform:scaleX(0);transform-origin:left;transition:transform .45s ease}
+.lit .u::after{transform:scaleX(1)}
+@media(prefers-reduced-motion:reduce){.u::after{transition:none}}
+</style>
+</head>
+<body>
+<button class="more">See more<span aria-hidden="true">↓</span></button>
+<div class="track">
+  <div class="stage">
+    <h1>
+      <span class="line top"><span class="w">Find your <span class="u">dream</span></span></span>
+      <span class="folder"><span class="back"></span><span class="flap"><span class="w p">property</span></span></span>
+      <span class="line mid" aria-hidden="true"><span class="w p">property</span></span>
+      <span class="line bottom"><span class="w">with <span class="u">us</span></span></span>
+    </h1>
+    <p class="hint">Scroll to open</p>
+  </div>
+</div>
+<section id="listings">
+  <h2>Ready to look closer?</h2><p>Illustrative sample properties.</p><a href="/home#listings">Browse all properties</a>
+  <div class="grid"></div>
+</section>
+<dialog><div class="pic"></div><h3></h3><p></p><button class="book">Book a viewing</button><button class="close">Close</button></dialog>
+<script>
+// Add a photo as the last item: a data: URI here, or a file path on your own site
+const homes=[
+ ["Garden townhouse","₱8.5M, 3 bed","#a9d3e8","#b5523b","https://images.unsplash.com/photo-1600585154340-be6161a56a0c?fm=webp&fit=crop&w=1000&q=75"],
+ ["City condo","₱4.2M, 1 bed","#f2c9a0","#3d5a80","https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?fm=webp&fit=crop&w=1000&q=75"],
+ ["Family house","₱12M, 4 bed","#2f3e63","#5b4a42","https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?fm=webp&fit=crop&w=1000&q=75"],
+ ["Loft studio","₱3.1M, studio","#d9c8ea","#2f6f62","https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?fm=webp&fit=crop&w=1000&q=75"],
+ ["Beach lot","₱6M, 300 sqm","#14484a","#c28a3a","https://images.unsplash.com/photo-1500382017468-9049fed747ef?fm=webp&fit=crop&w=1000&q=75"]];
+const track=document.querySelector('.track'),stage=document.querySelector('.stage'),folder=document.querySelector('.folder');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(still)parent.postMessage({type:'intro-navigation',visible:true},location.origin);
+const shots=homes.map(([n,d,sky,house,img])=>{
+  const c=document.createElement('span');c.className='shot';
+  c.style.setProperty('--sky',sky);c.style.setProperty('--house',house);
+  c.innerHTML=`<span class="pic${img?'':' draw'}"></span><span style="font-size:1rem;letter-spacing:0">${n}, ${d}</span>`;
+  if(img)c.firstChild.style.backgroundImage=`url("${img}")`;
+  c.tabIndex=0;c.setAttribute('role','button');
+  folder.append(c);
+  const open=()=>{
+    const p=box.querySelector('.pic');p.className=c.firstChild.className;p.style.cssText=c.firstChild.style.cssText;
+    p.style.setProperty('--sky',sky);p.style.setProperty('--house',house);
+    box.querySelector('h3').textContent=n;box.querySelector('p').textContent=d;
+    book.textContent='Book a viewing';box.showModal();
+  };
+  const bind=el=>{el.onclick=open;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}};
+  const copy=c.cloneNode(true);document.querySelector('.grid').append(copy);
+  bind(c);bind(copy);return c;
+});
+const box=document.querySelector('dialog'),book=box.querySelector('.book');
+box.querySelector('.close').onclick=()=>box.close();
+// connect this to your booking form
+book.onclick=()=>book.textContent='Demo only: no booking sent';
+let spin=0,ring=0,last=0,hold=false,shown=null;
+const progress=()=>clamp(-track.getBoundingClientRect().top/(track.offsetHeight-innerHeight));
+const clamp=v=>Math.min(1,Math.max(0,v));
+function update(){
+  if(still)return;
+  const s=shown??(shown=progress());
+  stage.style.setProperty('--o',clamp(s/.14));
+  const step=.66/shots.length;
+  // carousel: f goes 0 to 1 at the end of the scroll, and back again on the way up
+  const f=clamp((s-.82)/.12),g=f*f*(3-2*f);
+  const W=stage.clientWidth,H=stage.clientHeight,n=shots.length;
+  const top0=folder.getBoundingClientRect().top-stage.getBoundingClientRect().top;
+  folder.querySelectorAll('.back,.flap').forEach(el=>{el.style.opacity=1-g;el.style.pointerEvents=g>.5?'none':''});
+  stage.style.setProperty('--g',g);
+  parent.postMessage({type:'intro-navigation',visible:g>.6},location.origin);
+  ring=g;
+  shots.forEach((c,i)=>{
+    const k=clamp((s-.14-i*step)/(step*.8)),e=k*k*(3-2*k);
+    c.style.visibility=k?'visible':'hidden';
+    // looping strip: cards sit side by side and never overlap, so nothing swaps suddenly
+    const full=Math.min(H*.56/c.offsetHeight,W*.72/c.offsetWidth);
+    const step_x=c.offsetWidth*full*1.04,total=step_x*n;
+    const x=((i*step_x+spin*250)%total+total*1.5)%total-total/2;
+    const size=full*(1-.12*Math.min(1,Math.abs(x)/step_x));
+    const y=H*.5-(top0+c.offsetTop+c.offsetHeight/2);
+    const up=-e*(22+i*1.5)*innerHeight/100;
+    c.style.transform=`translate(${x*g}px,${up+(y-up)*g}px) rotate(${e*(i%2?2:-2)*(1-g)}deg) scale(${1+(size-1)*g})`;
+    c.style.opacity=clamp(k*4);
+  });
+}
+folder.onpointerover=folder.onfocusin=()=>hold=true;
+folder.onpointerout=folder.onfocusout=()=>hold=false;
+let speed=0;
+function turn(now){
+  const dt=Math.min(now-last,50);last=now;
+  // glide toward the real scroll position; raise 220 for a softer, slower follow
+  const goal=progress();
+  if(Math.abs(goal-shown)>.0002){shown+=(goal-shown)*(1-Math.exp(-dt/220));update()}
+  // ease toward the target speed, so pausing and resuming never jerks
+  const target=ring>0&&!hold&&!box.open?.00035:0;
+  speed+=(target-speed)*(1-Math.exp(-dt/350));
+  if(ring>0&&speed>.000005){spin-=speed*dt;update()}
+  requestAnimationFrame(turn);
+}
+if(!still)requestAnimationFrame(turn);
+// cooldown: hold the page briefly when the navbar first appears (scrolling up stays free)
+const COOLDOWN=1200;
+const stopAt=()=>track.offsetTop+(track.offsetHeight-innerHeight)*.94;
+let armed=scrollY<stopAt(),until=0;
+const more=document.querySelector('.more');
+let cue=0;
+more.onclick=()=>{until=0;window.top.location.href='/home#listings'};
+if(!still){
+  addEventListener('scroll',()=>{
+    const at=stopAt(),now=performance.now();
+    if(scrollY<at-innerHeight*.3)armed=true;
+    if(armed&&scrollY>=at){armed=false;until=now+COOLDOWN;cue=setTimeout(()=>more.classList.add('on'),COOLDOWN/2)}
+    if(now<until&&scrollY>at+1)scrollTo(0,at);
+    // hide the cue once they move on, either way
+    else if(scrollY<at-40||scrollY>at+80){clearTimeout(cue);more.classList.remove('on')}
+  },{passive:true});
+  addEventListener('wheel',e=>{if(performance.now()<until&&e.deltaY>0)e.preventDefault()},{passive:false});
+  let touchY=0;
+  addEventListener('touchstart',e=>{touchY=e.touches[0].clientY},{passive:true});
+  addEventListener('touchmove',e=>{const y=e.touches[0].clientY;if(performance.now()<until&&y<touchY)e.preventDefault();touchY=y},{passive:false});
+}
+// light up the headline when the pointer is over its words (they stay click-through for the cards)
+addEventListener('pointermove',e=>{
+  const over=[...stage.querySelectorAll('.w')].some(el=>{
+    const r=el.getBoundingClientRect();
+    return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+  });
+  stage.classList.toggle('lit',over);
+});
+addEventListener('scroll',update,{passive:true});
+addEventListener('resize',update);
+update();
+</script>
+</body>
+</html>
