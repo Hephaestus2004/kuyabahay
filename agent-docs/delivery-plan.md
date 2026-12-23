@@ -1,5 +1,7 @@
 # Delivery Plan and Handoff Checklist
 
+For the current client-preview scope and deferred launch work, see [TODO.md](../TODO.md).
+
 ## Suggested implementation order
 
 1. Define domain types, value objects, invariants, and application errors.

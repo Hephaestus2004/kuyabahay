@@ -41,7 +41,6 @@ const mockPins: MockPin[] = [
 ]
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value))
-const COOLDOWN = 1200
 const LENS_RADIUS = 150
 const LENS_ZOOM = 1.8
 const RED_SIZE = 640
@@ -66,22 +65,19 @@ export function PropertyIntro() {
   const shotRefs = useRef<(HTMLSpanElement | null)[]>([])
   const shadeRefs = useRef<(HTMLSpanElement | null)[]>([])
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const untilRef = useRef(0)
 
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [isTouch, setIsTouch] = useState(() => window.matchMedia('(hover: none), (pointer: coarse)').matches)
-  const [navVisible, setNavVisible] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [navVisible, setNavVisible] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce), (hover: none), (pointer: coarse)').matches)
   const [moreVisible, setMoreVisible] = useState(false)
   const [selected, setSelected] = useState<IntroHome | null>(null)
-  const [booked, setBooked] = useState(false)
 
   const enableLens = !reducedMotion && !isTouch
   const mapSrc = useMemo(() => getCityMapDataUri(dark ? '#f5f7fc' : '#102b61'), [dark])
 
   const openHome = (home: IntroHome) => {
     setSelected(home)
-    setBooked(false)
     dialogRef.current?.showModal()
   }
 
@@ -90,7 +86,6 @@ export function PropertyIntro() {
   }
 
   const handleSeeMore = () => {
-    untilRef.current = 0
     setMoreVisible(false)
     const target = document.getElementById('properties')
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -126,7 +121,7 @@ export function PropertyIntro() {
 
     const useLens = !reducedMotion && !isTouch
 
-    if (reducedMotion) {
+    if (reducedMotion || isTouch) {
       setNavVisible(true)
       const width = stage.clientWidth || window.innerWidth
       const height = stage.clientHeight || window.innerHeight
@@ -170,7 +165,6 @@ export function PropertyIntro() {
     let lastNav = false
     let lastTime = 0
     let rafId = 0
-    let cue = 0
     let heroVisible = true
     let dirtyLens = true
     let dirtyWordRects = true
@@ -260,12 +254,12 @@ export function PropertyIntro() {
 
     const stopAt = () => trackTop + trackRange * 0.94
     const progress = () => clamp((window.scrollY - trackTop) / trackRange)
-    let armed = window.scrollY < stopAt()
 
     const renderScrollScene = (s: number) => {
       const o = clamp(s / 0.14)
       const f = clamp((s - 0.82) / 0.12)
       const g = f * f * (3 - 2 * f)
+      stage.classList.toggle('carousel', f > 0)
       const scrollZoom = 1 + s * 0.8
       const folderOffsetY = o * 0.14 * stageH
       const folderHeightPx = (0.16 + o * 0.08) * stageH
@@ -479,33 +473,8 @@ export function PropertyIntro() {
 
     const onScroll = () => {
       const at = stopAt()
-      const now = performance.now()
-      if (window.scrollY < at - stageH * 0.3) armed = true
-      if (armed && window.scrollY >= at) {
-        armed = false
-        untilRef.current = now + COOLDOWN
-        window.clearTimeout(cue)
-        cue = window.setTimeout(() => setMoreVisible(true), COOLDOWN / 2)
-      }
-      if (now < untilRef.current && window.scrollY > at + 1) {
-        window.scrollTo(0, at)
-      } else if (window.scrollY < at - 40 || window.scrollY > at + 80) {
-        window.clearTimeout(cue)
-        setMoreVisible(false)
-      }
+      setMoreVisible(window.scrollY >= at && window.scrollY < trackTop + track.clientHeight)
       wake()
-    }
-
-    const onWheel = (event: WheelEvent) => {
-      if (performance.now() < untilRef.current && event.deltaY > 0) event.preventDefault()
-    }
-
-    let touchY = 0
-    const onTouchStart = (event: TouchEvent) => { touchY = event.touches[0]?.clientY ?? 0 }
-    const onTouchMove = (event: TouchEvent) => {
-      const y = event.touches[0]?.clientY ?? 0
-      if (performance.now() < untilRef.current && y < touchY) event.preventDefault()
-      touchY = y
     }
 
     const onPointerMove = (event: PointerEvent) => {
@@ -535,7 +504,6 @@ export function PropertyIntro() {
     }
 
     const onDialogClose = () => {
-      setBooked(false)
       if (ring > 0) wake()
     }
 
@@ -557,9 +525,6 @@ export function PropertyIntro() {
     dialog?.addEventListener('close', onDialogClose)
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onResize)
-    window.addEventListener('wheel', onWheel, { passive: false })
-    window.addEventListener('touchstart', onTouchStart, { passive: true })
-    window.addEventListener('touchmove', onTouchMove, { passive: false })
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     document.addEventListener('visibilitychange', onVisibilityChange)
 
@@ -574,7 +539,6 @@ export function PropertyIntro() {
     return () => {
       stopLoop()
       observer.disconnect()
-      window.clearTimeout(cue)
       folder.removeEventListener('pointerover', onPointerOver)
       folder.removeEventListener('focusin', onPointerOver)
       folder.removeEventListener('pointerout', onPointerOut)
@@ -582,9 +546,6 @@ export function PropertyIntro() {
       dialog?.removeEventListener('close', onDialogClose)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onResize)
-      window.removeEventListener('wheel', onWheel)
-      window.removeEventListener('touchstart', onTouchStart)
-      window.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('pointermove', onPointerMove)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
@@ -669,6 +630,8 @@ export function PropertyIntro() {
             </span>
           </h1>
           <p className="intro-hint" ref={hintRef}>Scroll to open</p>
+          <a className="intro-browse" href="#properties">Browse sample properties</a>
+          <p className="intro-disclosure">Illustrative homes · not available to book</p>
         </div>
       </div>
 
@@ -683,10 +646,9 @@ export function PropertyIntro() {
             <div className="intro-pic intro-dialog-pic" style={{ backgroundImage: `url("${selected.image}")` }} />
             <h3>{selected.title}</h3>
             <p>{selected.details}</p>
+            <p>Illustrative home. No viewing can be booked for this sample.</p>
             <div className="intro-dialog-actions">
-              <button type="button" className="intro-dialog-btn" onClick={() => setBooked(true)}>
-                {booked ? 'Demo only: no booking sent' : 'Book a viewing'}
-              </button>
+              <a className="intro-dialog-btn" href="#properties" onClick={closeDialog}>Browse sample properties</a>
               <button type="button" className="intro-dialog-btn" onClick={closeDialog}>Close</button>
             </div>
           </>
