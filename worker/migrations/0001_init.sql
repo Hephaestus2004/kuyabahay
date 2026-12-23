@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS cms_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  data TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS login_attempts (
+  ip TEXT PRIMARY KEY,
+  attempts INTEGER NOT NULL,
+  reset_at INTEGER NOT NULL
+);

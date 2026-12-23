@@ -1,0 +1,153 @@
+import { sampleListings } from '../../src/adapters/sampleListings'
+
+type Env = { DB: D1Database; MEDIA: R2Bucket; ADMIN_EMAIL: string; ADMIN_PASSWORD: string; SESSION_SECRET: string }
+type CmsData = { listings: Record<string, unknown>[]; articles: Record<string, unknown>[]; inquiries: Record<string, unknown>[]; subscribers: string[]; contact: { phone: string; email: string; whatsapp: string; about: string } }
+const seed: CmsData = {
+  listings: sampleListings.map((item) => ({ ...item, isDemo: true })), articles: [], inquiries: [], subscribers: [],
+  contact: { phone: '+639171234567', email: 'hello@kuyabahay.com', whatsapp: '+639171234567', about: 'Kuya Bahay is here to make the search less overwhelming: clearer listings, honest context, and a direct line to someone who can help you think through the next step.' },
+}
+const json = (data: unknown, status = 200, headers: HeadersInit = {}) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } })
+const bad = (message: string, status = 400) => json({ error: message }, status)
+const bytes = (value: string) => new TextEncoder().encode(value)
+const base64url = (value: Uint8Array) => btoa(String.fromCharCode(...value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const fromBase64url = (value: string) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0))
+
+async function sessionKey(env: Env) {
+  return crypto.subtle.importKey('raw', bytes(env.SESSION_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])
+}
+async function signedSession(env: Env) {
+  const payload = base64url(bytes(String(Date.now() + 7 * 86400_000)))
+  const signature = base64url(new Uint8Array(await crypto.subtle.sign('HMAC', await sessionKey(env), bytes(payload))))
+  return `${payload}.${signature}`
+}
+async function isAdmin(request: Request, env: Env) {
+  const token = /(?:^|;\s*)kb_session=([^;]+)/.exec(request.headers.get('Cookie') || '')?.[1]
+  if (!token) return false
+  try {
+    const [payload, signature] = token.split('.')
+    if (!payload || !signature || Number(new TextDecoder().decode(fromBase64url(payload))) < Date.now()) return false
+    return crypto.subtle.verify('HMAC', await sessionKey(env), fromBase64url(signature), bytes(payload))
+  } catch { return false }
+}
+async function equalPassword(actual: string, expected: string) {
+  const [a, b] = await Promise.all([crypto.subtle.digest('SHA-256', bytes(actual)), crypto.subtle.digest('SHA-256', bytes(expected))])
+  const x = new Uint8Array(a), y = new Uint8Array(b)
+  let difference = 0
+  for (let i = 0; i < x.length; i++) difference |= x[i] ^ y[i]
+  return difference === 0
+}
+async function state(env: Env): Promise<{ data: CmsData; revision: number }> {
+  await env.DB.prepare('INSERT OR IGNORE INTO cms_state (id, data, revision) VALUES (1, ?, 1)').bind(JSON.stringify(seed)).run()
+  const row = await env.DB.prepare('SELECT data, revision FROM cms_state WHERE id = 1').first<{ data: string; revision: number }>()
+  if (!row) throw new Error('CMS unavailable')
+  return { data: JSON.parse(row.data), revision: row.revision }
+}
+async function change(env: Env, edit: (data: CmsData) => CmsData) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const current = await state(env)
+    const next = edit(current.data)
+    const updated = await env.DB.prepare('UPDATE cms_state SET data = ?, revision = revision + 1 WHERE id = 1 AND revision = ?')
+      .bind(JSON.stringify(next), current.revision).run()
+    if (updated.meta.changes === 1) return true
+  }
+  return false
+}
+async function body(request: Request, limit = 20_000) {
+  const raw = await request.text()
+  if (raw.length > limit) throw new Error('Request too large')
+  return JSON.parse(raw)
+}
+function validCms(data: unknown): data is CmsData {
+  if (!data || typeof data !== 'object') return false
+  const value = data as Partial<CmsData>
+  return Array.isArray(value.listings) && Array.isArray(value.articles) && Array.isArray(value.inquiries)
+    && Array.isArray(value.subscribers) && !!value.contact && typeof value.contact.phone === 'string'
+    && typeof value.contact.email === 'string' && typeof value.contact.whatsapp === 'string' && typeof value.contact.about === 'string'
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url)
+    const path = url.pathname
+    try {
+      if (path === '/api/auth/session' && request.method === 'GET') return json({ authenticated: await isAdmin(request, env) })
+      if (path === '/api/auth/login' && request.method === 'POST') {
+        const ip = request.headers.get('CF-Connecting-IP') || 'unknown'
+        const now = Date.now()
+        const attempts = await env.DB.prepare('SELECT attempts, reset_at FROM login_attempts WHERE ip = ?').bind(ip).first<{ attempts: number; reset_at: number }>()
+        if (attempts && attempts.reset_at > now && attempts.attempts >= 5) return bad('Too many attempts. Try again in 15 minutes.', 429)
+        const credentials = await body(request) as { email?: string; password?: string }
+        const valid = credentials.email?.trim().toLowerCase() === env.ADMIN_EMAIL.toLowerCase()
+          && typeof credentials.password === 'string' && await equalPassword(credentials.password, env.ADMIN_PASSWORD)
+        if (!valid) {
+          const count = attempts && attempts.reset_at > now ? attempts.attempts + 1 : 1
+          await env.DB.prepare('INSERT INTO login_attempts (ip, attempts, reset_at) VALUES (?, ?, ?) ON CONFLICT(ip) DO UPDATE SET attempts = excluded.attempts, reset_at = excluded.reset_at')
+            .bind(ip, count, now + 15 * 60_000).run()
+          return bad('Incorrect email or password.', 401)
+        }
+        await env.DB.prepare('DELETE FROM login_attempts WHERE ip = ?').bind(ip).run()
+        const token = await signedSession(env)
+        return json({ authenticated: true }, 200, { 'Set-Cookie': `kb_session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800` })
+      }
+      if (path === '/api/auth/logout' && request.method === 'POST')
+        return json({ authenticated: false }, 200, { 'Set-Cookie': 'kb_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0' })
+
+      if (path === '/api/cms' && request.method === 'GET') {
+        const current = await state(env)
+        if (await isAdmin(request, env)) return json(current.data, 200, { 'X-CMS-Revision': String(current.revision) })
+        return json({ ...current.data, listings: current.data.listings.filter((item) => item.status === 'published'),
+          articles: current.data.articles.filter((item) => item.status === 'published'), inquiries: [], subscribers: [] })
+      }
+      if (path === '/api/cms' && request.method === 'PUT') {
+        if (!await isAdmin(request, env)) return bad('Sign in required.', 401)
+        const next = await body(request, 2_000_000)
+        if (!validCms(next)) return bad('Invalid CMS data')
+        const revision = Number(request.headers.get('X-CMS-Revision'))
+        if (!Number.isSafeInteger(revision) || revision < 1) return bad('Missing CMS revision')
+        const updated = await env.DB.prepare('UPDATE cms_state SET data = ?, revision = revision + 1 WHERE id = 1 AND revision = ?')
+          .bind(JSON.stringify(next), revision).run()
+        if (updated.meta.changes !== 1) return bad('Content changed. Refresh and retry.', 409)
+        return json({ ok: true })
+      }
+      if (path === '/api/inquiries' && request.method === 'POST') {
+        const input = await body(request) as Record<string, unknown>
+        const str = (key: string, max: number) => typeof input[key] === 'string' ? (input[key] as string).trim().slice(0, max) : ''
+        const name = str('name', 120), email = str('email', 254), message = str('message', 5000)
+        if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !message) return bad('Name, email, and message are required.')
+        const entry = { id: crypto.randomUUID(), name, email, phone: str('phone', 50), subject: str('subject', 120), message, status: 'new', createdAt: new Date().toISOString() }
+        if (!await change(env, (data) => ({ ...data, inquiries: [entry, ...data.inquiries] }))) return bad('Please retry.', 409)
+        return json({ ok: true }, 201)
+      }
+      if (path === '/api/newsletter' && request.method === 'POST') {
+        const input = await body(request) as { email?: string }
+        const email = typeof input.email === 'string' ? input.email.trim().toLowerCase().slice(0, 254) : ''
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Valid email required.')
+        if (!await change(env, (data) => ({ ...data, subscribers: [...new Set([...data.subscribers, email])] }))) return bad('Please retry.', 409)
+        return json({ ok: true }, 201)
+      }
+      if (path === '/api/uploads' && request.method === 'POST') {
+        if (!await isAdmin(request, env)) return bad('Sign in required.', 401)
+        const mime = request.headers.get('Content-Type') || ''
+        const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[mime]
+        if (!extension) return bad('Use a JPG, PNG, or WebP image.', 415)
+        const file = await request.arrayBuffer()
+        if (!file.byteLength || file.byteLength > 8_000_000) return bad('Image must be under 8 MB.', 413)
+        const key = `${crypto.randomUUID()}.${extension}`
+        await env.MEDIA.put(key, file, { httpMetadata: { contentType: mime } })
+        return json({ url: `/uploads/${key}` }, 201)
+      }
+      if (path.startsWith('/uploads/') && request.method === 'GET') {
+        const key = path.slice('/uploads/'.length)
+        if (!/^[a-f0-9-]+\.(jpg|png|webp)$/.test(key)) return bad('Not found.', 404)
+        const object = await env.MEDIA.get(key)
+        if (!object) return bad('Not found.', 404)
+        return new Response(object.body, { headers: { 'Content-Type': object.httpMetadata?.contentType || 'application/octet-stream', 'Cache-Control': 'public, max-age=31536000, immutable' } })
+      }
+      return bad('Not found.', 404)
+    } catch (error) {
+      if (error instanceof SyntaxError) return bad('Invalid JSON')
+      if (error instanceof Error && error.message === 'Request too large') return bad(error.message, 413)
+      return bad('Service temporarily unavailable.', 500)
+    }
+  },
+}

@@ -3,6 +3,8 @@
   "framework": "vite",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/api/:path*", "destination": "https://kuyabahay-cms.tks17-web.workers.dev/api/:path*" },
+    { "source": "/uploads/:path*", "destination": "https://kuyabahay-cms.tks17-web.workers.dev/uploads/:path*" },
+    { "source": "/:path*", "destination": "/index.html" }
   ]
 }

@@ -15,8 +15,9 @@ export type Listing = {
   image: string
   imageAlt: string
   featured: boolean
-  status: 'published' | 'reserved' | 'sold'
+  status: 'draft' | 'published' | 'reserved' | 'sold' | 'archived'
   summary: string
+  isDemo?: boolean
 }
 
 export type ListingQuery = {
