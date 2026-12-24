@@ -14,6 +14,7 @@ export type Listing = {
   area: number
   image: string
   imageAlt: string
+  images?: string[]
   featured: boolean
   status: 'draft' | 'published' | 'reserved' | 'sold' | 'archived'
   summary: string

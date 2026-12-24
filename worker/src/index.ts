@@ -53,6 +53,7 @@ function object(value: unknown): value is Record<string, unknown> {
 function validListing(value: unknown) {
   if (!object(value)) return false
   return ['id', 'title', 'location', 'city', 'image', 'imageAlt', 'summary'].every((key) => typeof value[key] === 'string')
+    && (value.images === undefined || Array.isArray(value.images) && value.images.length <= 30 && value.images.every((image) => typeof image === 'string'))
     && ['price', 'bedrooms', 'bathrooms', 'area'].every((key) => typeof value[key] === 'number' && Number.isFinite(value[key]) && (value[key] as number) >= 0)
     && ['house', 'condo', 'lot'].includes(value.type as string) && ['sale', 'rent'].includes(value.transaction as string)
     && ['draft', 'published', 'reserved', 'sold', 'archived'].includes(value.status as string)

@@ -119,6 +119,14 @@
   font-size: 11px;
   font-weight: 700;
 }
+.cms-photo-gallery { grid-column: 1 / -1; min-width: 0; }
+.cms-photo-gallery > p { color: var(--cms-muted); font-size: 13px; line-height: 1.5; }
+.cms-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 14px; margin: 14px 0 22px; }
+.cms-photo { display: grid; gap: 8px; min-width: 0; }
+.cms-photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
+.cms-photo button { width: 100%; }
+.cms-photo .cms-text-button { margin: 0; padding: 7px; }
+.cms-shell button:disabled { opacity: .6; cursor: not-allowed; }
 .cms-menu {
   display: none;
   border: 0;

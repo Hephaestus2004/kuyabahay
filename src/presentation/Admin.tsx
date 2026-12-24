@@ -35,6 +35,7 @@ const blankListing = (): Listing => ({
   area: 0,
   image: "",
   imageAlt: "",
+  images: [],
   featured: false,
   status: "draft",
   summary: "",
@@ -64,6 +65,11 @@ export default function Admin() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [mobileNav, setMobileNav] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [savingListing, setSavingListing] = useState(false);
+  const uploadRef = useRef(false);
+  const listingRef = useRef<Listing | null>(null);
+  listingRef.current = listing;
   const menuRef = useRef<HTMLButtonElement>(null);
   const closeMenuRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -171,7 +177,7 @@ export default function Admin() {
   };
   const saveListing = async (event: FormEvent) => {
     event.preventDefault();
-    if (!listing) return;
+    if (!listing || uploadRef.current || savingListing) return;
     const clean = {
       ...listing,
       featured: listing.status === "published" && listing.featured,
@@ -181,6 +187,7 @@ export default function Admin() {
       summary: listing.summary.trim(),
       image: listing.image.trim(),
       imageAlt: listing.imageAlt.trim(),
+      images: Array.from(new Set([...(listing.images || []), listing.image].map((image) => image.trim()).filter(Boolean))),
     };
     if (
       clean.status === "published" &&
@@ -194,6 +201,7 @@ export default function Admin() {
       return;
     }
     try {
+      setSavingListing(true);
       await updateCms((current) => ({
         ...current,
         listings: [
@@ -202,40 +210,66 @@ export default function Admin() {
         ],
       }));
       setListing(null);
-      notify("Property saved.");
+      notify(clean.status === "draft" ? "Draft saved. It is hidden from visitors." : "Property saved.");
     } catch {
       notify("Could not save the property. Try again.");
+    } finally {
+      setSavingListing(false);
     }
   };
-  const uploadImage = async (file?: File) => {
-    if (!file || !listing) return;
-    if (
-      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-      file.size > 8_000_000
-    ) {
-      notify("Choose a JPG, PNG, or WebP image under 8 MB.");
+  const uploadImages = async (files: FileList | null) => {
+    if (!files?.length || !listing || uploadRef.current) return;
+    const selected = Array.from(files);
+    const listingId = listing.id;
+    const existingPhotos = new Set([...(listing.images || []), listing.image].filter(Boolean));
+    if (existingPhotos.size + selected.length > 30) {
+      notify("A property can have up to 30 photos.");
       return;
     }
+    if (selected.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8_000_000)) {
+      notify("Choose JPG, PNG, or WebP images under 8 MB each.");
+      return;
+    }
+    uploadRef.current = true;
+    setUploading(true);
+    let uploaded = 0;
     try {
-      const response = await fetch("/api/uploads", {
-        method: "POST",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-      if (!response.ok) throw new Error("Upload failed");
-      const result = (await response.json()) as { url: string };
-      setListing((current) =>
-        current
-          ? {
-              ...current,
-              image: result.url,
-              imageAlt: current.imageAlt || current.title,
-            }
-          : current,
-      );
-      notify("Image uploaded. Save the property to use it.");
+      for (const file of selected) {
+        const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+        const canvas = document.createElement("canvas");
+        const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) { bitmap.close(); throw new Error("Image conversion unavailable"); }
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const webp = await new Promise<Blob>((resolve, reject) =>
+          canvas.toBlob((blob) => blob?.type === "image/webp" ? resolve(blob) : reject(new Error("WebP conversion unavailable")), "image/webp", 0.82),
+        );
+        if (webp.size > 8_000_000) throw new Error("Converted image exceeds 8 MB");
+        const response = await fetch("/api/uploads", {
+          method: "POST",
+          headers: { "Content-Type": "image/webp" },
+          body: webp,
+        });
+        if (!response.ok) throw new Error("Upload failed");
+        const result = (await response.json()) as { url: string };
+        if (listingRef.current?.id !== listingId) break;
+        setListing((current) => current?.id === listingId ? {
+          ...current,
+          image: current.image || result.url,
+          imageAlt: current.imageAlt || current.title,
+          images: Array.from(new Set([...(current.images || (current.image ? [current.image] : [])), result.url])),
+        } : current);
+        uploaded++;
+      }
+      notify(`${uploaded} ${uploaded === 1 ? "photo" : "photos"} uploaded as WebP. Save the property to keep them.`);
     } catch {
-      notify("Could not upload the image. Try again.");
+      notify(`${uploaded} of ${selected.length} photos uploaded. Check your selection and retry the remaining files.`);
+    } finally {
+      uploadRef.current = false;
+      setUploading(false);
     }
   };
   const saveArticle = async (event: FormEvent) => {
@@ -461,7 +495,7 @@ export default function Admin() {
             Kuya Bahay{" "}
             <b>/ {sections.find((item) => item.id === section)?.label}</b>
           </span>
-          <span className="cms-preview-pill">{import.meta.env.DEV ? 'Local preview' : 'Live CMS'}</span>
+          <span className="cms-preview-pill">{import.meta.env.DEV ? "Local preview - saved here" : "Changes save to the website"}</span>
         </header>
         <main className="cms-content">
           {notice && (
@@ -573,7 +607,6 @@ export default function Admin() {
                     <label className="wide">
                       Property title
                       <input
-                        required
                         value={listing.title}
                         onChange={(e) =>
                           setListing({ ...listing, title: e.target.value })
@@ -584,7 +617,6 @@ export default function Admin() {
                     <label>
                       Location
                       <input
-                        required
                         value={listing.location}
                         onChange={(e) =>
                           setListing({ ...listing, location: e.target.value })
@@ -701,25 +733,49 @@ export default function Admin() {
                       />
                     </label>
                     <label className="wide">
-                      Upload image
+                      Property photos (up to 30, JPG/PNG/WebP)
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        disabled={uploading || savingListing}
                         onChange={(e) => {
-                          void uploadImage(e.target.files?.[0]);
+                          void uploadImages(e.target.files);
+                          e.target.value = "";
                         }}
                       />
+                      <small>{uploading ? "Converting and uploading photos..." : "Photos are converted to WebP before upload. Choose a cover photo below, then save."}</small>
                     </label>
                     <label className="wide">
-                      Image URL
+                      Cover image URL
                       <input
                         value={listing.image}
-                        onChange={(e) =>
-                          setListing({ ...listing, image: e.target.value })
-                        }
+                        onChange={(e) => setListing({ ...listing, image: e.target.value })}
                         placeholder="https://… or /images/…"
                       />
                     </label>
+                    {(listing.images?.length || Boolean(listing.image)) && (
+                      <div className="cms-photo-gallery wide" role="group" aria-label="Property photo gallery">
+                        <strong>Property photos</strong>
+                        <p>Choose the cover image shown in listings. Other photos stay with this property.</p>
+                        <div className="cms-photo-grid">
+                          {Array.from(new Set([...(listing.images || []), listing.image].filter(Boolean))).map((url, index) => (
+                            <div className="cms-photo" key={url}>
+                              <img src={url} alt={`Property photo ${index + 1}`} loading="lazy" />
+                              <button type="button" className={listing.image === url ? "cms-primary" : "cms-secondary"}
+                                aria-pressed={listing.image === url} onClick={() => setListing({ ...listing, image: url })}>
+                                {listing.image === url ? "Cover photo" : "Set as cover"}
+                              </button>
+                              <button type="button" className="cms-text-button" aria-label={`Remove property photo ${index + 1}`}
+                                onClick={() => {
+                                  const images = Array.from(new Set([...(listing.images || []), listing.image].filter(Boolean))).filter((image) => image !== url);
+                                  setListing({ ...listing, images, image: listing.image === url ? images[0] || "" : listing.image });
+                                }}>Remove</button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     <label className="wide">
                       Image alt text
                       <input
@@ -774,7 +830,7 @@ export default function Admin() {
                     </label>
                   </div>
                   <aside className="cms-editor-side">
-                    <h2>Preview</h2>
+                    <h2>Cover preview</h2>
                     {listing.image ? (
                       <img
                         src={listing.image}
@@ -782,7 +838,7 @@ export default function Admin() {
                       />
                     ) : (
                       <div className="cms-image-empty">
-                        Add an image URL to preview
+                        Add a photo to preview
                       </div>
                     )}
                     <strong>{listing.title || "Untitled property"}</strong>
@@ -790,12 +846,9 @@ export default function Admin() {
                       {listing.location || "Location"} ·{" "}
                       {formatPeso(listing.price)}
                     </span>
-                    <p>
-                      Published properties appear on the website. Drafts and
-                      archived properties stay hidden.
-                    </p>
-                    <button className="cms-primary" type="submit">
-                      Save property
+                    <p>Choose Draft to save an unfinished property privately. Published properties appear on the website after saving.</p>
+                    <button className="cms-primary" type="submit" disabled={uploading || savingListing}>
+                      {savingListing ? "Saving..." : listing.status === "draft" ? "Save draft" : listing.status === "published" ? "Publish property" : "Save property"}
                     </button>
                     <button
                       className="cms-secondary"
