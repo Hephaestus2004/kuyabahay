@@ -62,11 +62,13 @@ function cacheCms(data: CmsData) {
 export async function refreshCms() {
   try {
     const response = await fetch("/api/cms", { cache: "no-store" });
-    if (!response.ok) return;
+    if (!response.ok) return false;
     const data = (await response.json()) as CmsData;
     cacheCms(data);
+    return true;
   } catch {
     /* local preview remains available if the API is offline */
+    return false;
   }
 }
 

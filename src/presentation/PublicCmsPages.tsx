@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   type CmsData,
   readCms,
@@ -17,10 +17,14 @@ import "./publicCms.css";
 export function useCms() {
   const [data, setData] = useState<CmsData>(readCms);
   const [ready, setReady] = useState(false);
+  const [synced, setSynced] = useState(false);
   useEffect(() => {
-    void refreshCms().finally(() => setReady(true));
+    void refreshCms().then((success) => {
+      if (success) setSynced(true);
+      setReady(true);
+    });
     const onFocus = () => {
-      void refreshCms();
+      void refreshCms().then((success) => { if (success) setSynced(true); });
     };
     window.addEventListener("focus", onFocus);
     const unsubscribe = subscribeCms(() => setData(readCms()));
@@ -29,7 +33,7 @@ export function useCms() {
       unsubscribe();
     };
   }, []);
-  return { ...data, ready };
+  return { ...data, ready, synced };
 }
 
 export function CmsPropertiesSection({
@@ -39,22 +43,23 @@ export function CmsPropertiesSection({
   id?: string;
   embedded?: boolean;
 }) {
-  const { listings } = useCms();
-  const comparisonIds = useComparisonIds();
+  const { listings, synced } = useCms();
+  const comparisonIds = useComparisonIds(listings, synced);
   const [region, setRegion] = useState("all");
   const [type, setType] = useState("all");
   const [price, setPrice] = useState("all");
   const [sort, setSort] = useState("newest");
+  const areas = useMemo(
+    () => [...new Set(listings.filter((item) => item.status === "published").map((item) => item.city.trim()).filter(Boolean))].sort(),
+    [listings],
+  );
   const visible = useMemo(
     () =>
       listings
         .filter(
           (item) =>
             item.status === "published" &&
-            (region === "all" ||
-              (region === "metro"
-                ? item.city === "Makati"
-                : item.city !== "Makati")) &&
+            (region === "all" || item.city.trim() === region) &&
             (type === "all" || item.type === type) &&
             (price === "all" ||
               (price === "5" && item.price <= 5000000) ||
@@ -86,14 +91,13 @@ export function CmsPropertiesSection({
         <section className="catalog-toolbar">
           <div className="catalog-selects">
             <label>
-              Region
+              Area
               <select
                 value={region}
                 onChange={(e) => setRegion(e.target.value)}
               >
-                <option value="all">All regions</option>
-                <option value="metro">Metro Manila</option>
-                <option value="calabarzon">Calabarzon</option>
+                <option value="all">All areas</option>
+                {areas.map((area) => <option key={area} value={area}>{area}</option>)}
               </select>
             </label>
             <label>
@@ -126,9 +130,6 @@ export function CmsPropertiesSection({
           <div className="catalog-summary">
             <strong>{visible.length}</strong>
             <span>properties</span>
-            <a className="button button-primary" href="/map">
-              View map <Icon name="arrow" size={16} />
-            </a>
           </div>
         </section>
         <section className="catalog-results">
@@ -300,9 +301,16 @@ export function CmsContactPage() {
   const { contact } = useCms();
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setSent(false);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     try {
       if (import.meta.env.DEV) {
         await updateCms((data) => ({ ...data, inquiries: [{ id: crypto.randomUUID(), name: `${form.get('firstName')} ${form.get('lastName')}`, email: String(form.get('email') || ''), phone: String(form.get('phone') || ''), subject: String(form.get('subject') || ''), message: String(form.get('message') || ''), status: 'new', createdAt: new Date().toISOString() }, ...data.inquiries] }));
@@ -316,11 +324,14 @@ export function CmsContactPage() {
       }
       setSent(true);
       setError("");
-      event.currentTarget.reset();
+      formElement.reset();
     } catch {
       setError(
         "Your message could not be saved. Please call or email us instead.",
       );
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
   return (
@@ -378,8 +389,8 @@ export function CmsContactPage() {
                 placeholder="How can we help you?"
               />
             </label>
-            <button className="button button-primary" type="submit">
-              Send message <Icon name="arrow" size={16} />
+            <button className="button button-primary" type="submit" disabled={submitting}>
+              {submitting ? "Sending…" : "Send message"} <Icon name="arrow" size={16} />
             </button>
             {sent && (
               <p className="cms-form-success" role="status">

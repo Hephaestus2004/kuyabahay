@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { Listing } from '../domain/listings'
 
 const key = 'kuya-bahay-comparison'
 const changed = 'kuya-bahay-comparison-change'
@@ -12,7 +13,7 @@ export function readComparisonIds(): string[] {
   }
 }
 
-export function useComparisonIds() {
+export function useComparisonIds(listings?: Listing[], ready = false) {
   const [ids, setIds] = useState(readComparisonIds)
   useEffect(() => {
     const refresh = () => setIds(readComparisonIds())
@@ -23,7 +24,14 @@ export function useComparisonIds() {
       window.removeEventListener('storage', refresh)
     }
   }, [])
-  return ids
+  const published = ready && listings ? new Set(listings.filter((item) => item.status === 'published').map((item) => item.id)) : null
+  const validIds = published ? ids.filter((id) => published.has(id)) : ids
+  useEffect(() => {
+    if (!published || validIds.length === ids.length) return
+    window.localStorage.setItem(key, JSON.stringify(validIds))
+    window.dispatchEvent(new Event(changed))
+  }, [ids, listings, ready])
+  return validIds
 }
 
 export function toggleComparison(id: string) {

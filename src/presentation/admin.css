@@ -55,6 +55,9 @@
   color: #b9c7e2;
   font-size: 11px;
 }
+.cms-menu-close {
+  display: none;
+}
 .cms-sidebar nav {
   display: grid;
   gap: 4px;
@@ -561,9 +564,22 @@
     transform: translateX(-100%);
     transition: transform 0.2s ease;
     box-shadow: 8px 0 30px rgba(0, 0, 0, 0.1);
+    visibility: hidden;
   }
   .cms-sidebar.is-open {
     transform: translateX(0);
+    visibility: visible;
+  }
+  .cms-side-head > span {
+    display: none;
+  }
+  .cms-menu-close {
+    display: block;
+    border: 0;
+    padding: 4px 10px;
+    color: #eaf0ff;
+    background: transparent;
+    font-size: 24px;
   }
   .cms-main {
     margin-left: 0;

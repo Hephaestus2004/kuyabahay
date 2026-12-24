@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 
@@ -14,9 +14,32 @@ function send(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
+function isLocalRequest(request, write) {
+  const address = request.socket.remoteAddress;
+  if (address !== "127.0.0.1" && address !== "::1" && address !== "::ffff:127.0.0.1")
+    return false;
+  const host = request.headers.host;
+  if (!host || !/^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i.test(host))
+    return false;
+  if (!write) return true;
+  const fetchSite = request.headers["sec-fetch-site"];
+  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") return false;
+  const origin = request.headers.origin;
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === `http://${host}`;
+  } catch {
+    return false;
+  }
+}
+
 export async function handleCms(request, response, next) {
   const pathname = new URL(request.url || "/", "http://localhost").pathname;
   if (pathname.startsWith("/uploads/")) {
+    if (!isLocalRequest(request, false)) {
+      send(response, 403, { error: "Local preview only" });
+      return true;
+    }
     if (
       request.method !== "GET" ||
       !/^\/uploads\/[a-f0-9-]+\.(jpg|png|webp)$/.test(pathname)
@@ -25,7 +48,6 @@ export async function handleCms(request, response, next) {
       return true;
     }
     try {
-      const { readFile } = await import("node:fs/promises");
       const file = await readFile(join(dataDir, pathname.slice(1)));
       response.writeHead(200, {
         "Content-Type": pathname.endsWith(".png")
@@ -41,7 +63,15 @@ export async function handleCms(request, response, next) {
     }
     return true;
   }
-  if (pathname === "/api/uploads" && request.method === "POST") {
+  if (pathname === "/api/uploads") {
+    if (!isLocalRequest(request, true)) {
+      send(response, 403, { error: "Local preview only" });
+      return true;
+    }
+    if (request.method !== "POST") {
+      send(response, 405, { error: "Method not allowed" });
+      return true;
+    }
     try {
       const mime = request.headers["content-type"];
       const extension =
@@ -84,6 +114,10 @@ export async function handleCms(request, response, next) {
     next?.();
     return false;
   }
+  if (!isLocalRequest(request, request.method !== "GET")) {
+    send(response, 403, { error: "Local preview only" });
+    return true;
+  }
   try {
     if (request.method === "GET") {
       try {
@@ -96,17 +130,21 @@ export async function handleCms(request, response, next) {
       return true;
     }
     if (request.method === "PUT") {
-      let raw = "";
+      const chunks = [];
+      let size = 0;
       for await (const part of request) {
-        raw += part;
-        if (raw.length > maxBytes) {
+        size += part.length;
+        if (size > maxBytes) {
           send(response, 413, {
             error: "Content exceeds preview storage limit",
           });
           return true;
         }
+        chunks.push(part);
       }
-      const data = JSON.parse(raw);
+      const data = JSON.parse(
+        new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)),
+      );
       if (
         !data ||
         !Array.isArray(data.listings) ||
@@ -119,9 +157,15 @@ export async function handleCms(request, response, next) {
         return true;
       }
       await mkdir(dataDir, { recursive: true });
-      const tempPath = `${dataPath}.tmp`;
-      await writeFile(tempPath, JSON.stringify(data, null, 2));
-      await rename(tempPath, dataPath);
+      const tempPath = `${dataPath}.${randomUUID()}.tmp`;
+      try {
+        await writeFile(tempPath, JSON.stringify(data, null, 2), { flag: "wx" });
+        await rename(tempPath, dataPath);
+      } finally {
+        await unlink(tempPath).catch((error) => {
+          if (error.code !== "ENOENT") throw error;
+        });
+      }
       send(response, 200, { ok: true });
       return true;
     }
@@ -130,7 +174,7 @@ export async function handleCms(request, response, next) {
   } catch (error) {
     send(response, 500, {
       error:
-        error instanceof SyntaxError
+        error instanceof SyntaxError || error instanceof TypeError
           ? "Invalid JSON"
           : "CMS storage unavailable",
     });

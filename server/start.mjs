@@ -14,6 +14,7 @@ const contentTypes = {
   ".ico": "image/x-icon",
 };
 const port = Number(process.env.PORT || 4173);
+const host = "127.0.0.1";
 
 createServer(async (request, response) => {
   if (await handleCms(request, response)) return;
@@ -21,6 +22,16 @@ createServer(async (request, response) => {
     const pathname = decodeURIComponent(
       new URL(request.url || "/", "http://localhost").pathname,
     );
+    if (pathname === "/api" || pathname.startsWith("/api/")) {
+      response.writeHead(404, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+      });
+      response.end(
+        JSON.stringify({ error: "API route unavailable in local preview" }),
+      );
+      return;
+    }
     const target = resolve(join(root, pathname.replace(/^\/+/, "")));
     if (target !== root && !target.startsWith(root + sep)) {
       response.writeHead(403).end();
@@ -40,6 +51,6 @@ createServer(async (request, response) => {
   } catch {
     response.writeHead(500).end("Server error");
   }
-}).listen(port, () =>
-  console.log(`Kuya Bahay preview: http://localhost:${port}`),
+}).listen(port, host, () =>
+  console.log(`Kuya Bahay preview: http://${host}:${port}`),
 );

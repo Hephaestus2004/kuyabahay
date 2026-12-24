@@ -1,9 +1,9 @@
 import { sampleListings } from '../../src/adapters/sampleListings'
 
 type Env = { DB: D1Database; MEDIA: R2Bucket; ADMIN_EMAIL: string; ADMIN_PASSWORD: string; SESSION_SECRET: string }
-type CmsData = { listings: Record<string, unknown>[]; articles: Record<string, unknown>[]; inquiries: Record<string, unknown>[]; subscribers: string[]; contact: { phone: string; email: string; whatsapp: string; about: string } }
+type CmsData = { listings: Record<string, unknown>[]; articles: Record<string, unknown>[]; contact: { phone: string; email: string; whatsapp: string; about: string } }
 const seed: CmsData = {
-  listings: sampleListings.map((item) => ({ ...item, isDemo: true })), articles: [], inquiries: [], subscribers: [],
+  listings: sampleListings.map((item) => ({ ...item, isDemo: true })), articles: [],
   contact: { phone: '+639171234567', email: 'hello@kuyabahay.com', whatsapp: '+639171234567', about: 'Kuya Bahay is here to make the search less overwhelming: clearer listings, honest context, and a direct line to someone who can help you think through the next step.' },
 }
 const json = (data: unknown, status = 200, headers: HeadersInit = {}) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } })
@@ -42,27 +42,35 @@ async function state(env: Env): Promise<{ data: CmsData; revision: number }> {
   if (!row) throw new Error('CMS unavailable')
   return { data: JSON.parse(row.data), revision: row.revision }
 }
-async function change(env: Env, edit: (data: CmsData) => CmsData) {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const current = await state(env)
-    const next = edit(current.data)
-    const updated = await env.DB.prepare('UPDATE cms_state SET data = ?, revision = revision + 1 WHERE id = 1 AND revision = ?')
-      .bind(JSON.stringify(next), current.revision).run()
-    if (updated.meta.changes === 1) return true
-  }
-  return false
-}
 async function body(request: Request, limit = 20_000) {
   const raw = await request.text()
   if (raw.length > limit) throw new Error('Request too large')
   return JSON.parse(raw)
 }
-function validCms(data: unknown): data is CmsData {
-  if (!data || typeof data !== 'object') return false
-  const value = data as Partial<CmsData>
-  return Array.isArray(value.listings) && Array.isArray(value.articles) && Array.isArray(value.inquiries)
-    && Array.isArray(value.subscribers) && !!value.contact && typeof value.contact.phone === 'string'
-    && typeof value.contact.email === 'string' && typeof value.contact.whatsapp === 'string' && typeof value.contact.about === 'string'
+function object(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+function validListing(value: unknown) {
+  if (!object(value)) return false
+  return ['id', 'title', 'location', 'city', 'image', 'imageAlt', 'summary'].every((key) => typeof value[key] === 'string')
+    && ['price', 'bedrooms', 'bathrooms', 'area'].every((key) => typeof value[key] === 'number' && Number.isFinite(value[key]) && (value[key] as number) >= 0)
+    && ['house', 'condo', 'lot'].includes(value.type as string) && ['sale', 'rent'].includes(value.transaction as string)
+    && ['draft', 'published', 'reserved', 'sold', 'archived'].includes(value.status as string)
+    && typeof value.featured === 'boolean' && (value.isDemo === undefined || typeof value.isDemo === 'boolean')
+}
+function validArticle(value: unknown) {
+  if (!object(value)) return false
+  return ['id', 'title', 'slug', 'category', 'excerpt', 'body', 'updatedAt'].every((key) => typeof value[key] === 'string')
+    && ['draft', 'published'].includes(value.status as string)
+}
+function validCms(data: unknown): data is CmsData & { inquiries?: unknown[]; subscribers?: unknown[] } {
+  if (!object(data)) return false
+  return Array.isArray(data.listings) && data.listings.every(validListing)
+    && Array.isArray(data.articles) && data.articles.every(validArticle)
+    && (data.inquiries === undefined || Array.isArray(data.inquiries) && data.inquiries.every((item) => object(item)
+      && typeof item.id === 'string' && ['new', 'read'].includes(item.status as string)))
+    && (data.subscribers === undefined || Array.isArray(data.subscribers) && data.subscribers.every((item) => typeof item === 'string'))
+    && object(data.contact) && ['phone', 'email', 'whatsapp', 'about'].every((key) => typeof (data.contact as Record<string, unknown>)[key] === 'string')
 }
 
 export default {
@@ -94,9 +102,17 @@ export default {
 
       if (path === '/api/cms' && request.method === 'GET') {
         const current = await state(env)
-        if (await isAdmin(request, env)) return json(current.data, 200, { 'X-CMS-Revision': String(current.revision) })
-        return json({ ...current.data, listings: current.data.listings.filter((item) => item.status === 'published'),
-          articles: current.data.articles.filter((item) => item.status === 'published'), inquiries: [], subscribers: [] })
+        if (await isAdmin(request, env)) {
+          const [inquiries, subscribers] = await Promise.all([
+            env.DB.prepare('SELECT data FROM inquiries ORDER BY id DESC LIMIT 50').all<{ data: string }>(),
+            env.DB.prepare('SELECT email FROM subscribers ORDER BY email LIMIT 50').all<{ email: string }>(),
+          ])
+          return json({ ...current.data, inquiries: inquiries.results.map((row) => JSON.parse(row.data)),
+            subscribers: subscribers.results.map((row) => row.email) }, 200, { 'X-CMS-Revision': String(current.revision) })
+        }
+        return json({ listings: current.data.listings.filter((item) => item.status === 'published'),
+          articles: current.data.articles.filter((item) => item.status === 'published'), contact: current.data.contact,
+          inquiries: [], subscribers: [] })
       }
       if (path === '/api/cms' && request.method === 'PUT') {
         if (!await isAdmin(request, env)) return bad('Sign in required.', 401)
@@ -104,25 +120,61 @@ export default {
         if (!validCms(next)) return bad('Invalid CMS data')
         const revision = Number(request.headers.get('X-CMS-Revision'))
         if (!Number.isSafeInteger(revision) || revision < 1) return bad('Missing CMS revision')
+        if (next.inquiries?.length) {
+          const changed = await env.DB.prepare(`SELECT 1 FROM inquiries AS saved
+            JOIN json_each(?) AS incoming ON json_extract(incoming.value, '$.id') = saved.inquiry_id
+            WHERE json_extract(incoming.value, '$.status') IS NOT json_extract(saved.data, '$.status') LIMIT 1`)
+            .bind(JSON.stringify(next.inquiries)).first()
+          if (changed) return bad('Update inquiry status with PATCH /api/inquiries/:id.', 409)
+        }
         const updated = await env.DB.prepare('UPDATE cms_state SET data = ?, revision = revision + 1 WHERE id = 1 AND revision = ?')
-          .bind(JSON.stringify(next), revision).run()
+          .bind(JSON.stringify({ listings: next.listings, articles: next.articles, contact: next.contact }), revision).run()
         if (updated.meta.changes !== 1) return bad('Content changed. Refresh and retry.', 409)
         return json({ ok: true })
       }
+      if (path.startsWith('/api/inquiries/') && request.method === 'PATCH') {
+        if (!await isAdmin(request, env)) return bad('Sign in required.', 401)
+        const id = decodeURIComponent(path.slice('/api/inquiries/'.length))
+        if (!id) return bad('Inquiry ID required.')
+        const input = await body(request) as unknown
+        if (!object(input) || !['new', 'read'].includes(input.status as string)) return bad('Invalid inquiry status.')
+        const updated = await env.DB.prepare("UPDATE inquiries SET data = json_set(data, '$.status', ?) WHERE inquiry_id = ?")
+          .bind(input.status, id).run()
+        return updated.meta.changes ? json({ ok: true }) : bad('Inquiry not found.', 404)
+      }
+      if (path === '/api/inquiries' && request.method === 'GET') {
+        if (!await isAdmin(request, env)) return bad('Sign in required.', 401)
+        const before = url.searchParams.get('before')
+        if (before !== null && (!/^[1-9]\d*$/.test(before) || !Number.isSafeInteger(Number(before)))) return bad('Invalid cursor.')
+        const rows = await env.DB.prepare('SELECT id, data FROM inquiries WHERE id < ? ORDER BY id DESC LIMIT 51')
+          .bind(before === null ? Number.MAX_SAFE_INTEGER : Number(before)).all<{ id: number; data: string }>()
+        const page = rows.results.slice(0, 50)
+        return json({ items: page.map((row) => JSON.parse(row.data)), nextCursor: rows.results.length > 50 ? page[page.length - 1].id : null })
+      }
+      if (path === '/api/subscribers' && request.method === 'GET') {
+        if (!await isAdmin(request, env)) return bad('Sign in required.', 401)
+        const after = url.searchParams.get('after') || ''
+        if (after.length > 254) return bad('Invalid cursor.')
+        const rows = await env.DB.prepare('SELECT email FROM subscribers WHERE email > ? ORDER BY email LIMIT 51')
+          .bind(after).all<{ email: string }>()
+        const page = rows.results.slice(0, 50)
+        return json({ items: page.map((row) => row.email), nextCursor: rows.results.length > 50 ? page[page.length - 1].email : null })
+      }
       if (path === '/api/inquiries' && request.method === 'POST') {
-        const input = await body(request) as Record<string, unknown>
+        const input = await body(request) as unknown
+        if (!object(input)) return bad('Invalid inquiry.')
         const str = (key: string, max: number) => typeof input[key] === 'string' ? (input[key] as string).trim().slice(0, max) : ''
         const name = str('name', 120), email = str('email', 254), message = str('message', 5000)
         if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !message) return bad('Name, email, and message are required.')
         const entry = { id: crypto.randomUUID(), name, email, phone: str('phone', 50), subject: str('subject', 120), message, status: 'new', createdAt: new Date().toISOString() }
-        if (!await change(env, (data) => ({ ...data, inquiries: [entry, ...data.inquiries] }))) return bad('Please retry.', 409)
+        await env.DB.prepare('INSERT INTO inquiries (inquiry_id, data) VALUES (?, ?)').bind(entry.id, JSON.stringify(entry)).run()
         return json({ ok: true }, 201)
       }
       if (path === '/api/newsletter' && request.method === 'POST') {
-        const input = await body(request) as { email?: string }
-        const email = typeof input.email === 'string' ? input.email.trim().toLowerCase().slice(0, 254) : ''
+        const input = await body(request) as unknown
+        const email = object(input) && typeof input.email === 'string' ? input.email.trim().toLowerCase().slice(0, 254) : ''
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Valid email required.')
-        if (!await change(env, (data) => ({ ...data, subscribers: [...new Set([...data.subscribers, email])] }))) return bad('Please retry.', 409)
+        await env.DB.prepare('INSERT OR IGNORE INTO subscribers (email) VALUES (?)').bind(email).run()
         return json({ ok: true }, 201)
       }
       if (path === '/api/uploads' && request.method === 'POST') {

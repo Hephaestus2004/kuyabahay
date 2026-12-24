@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Listing } from "../domain/listings";
 import { formatPeso } from "../domain/listings";
 import {
@@ -64,6 +64,63 @@ export default function Admin() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [mobileNav, setMobileNav] = useState(false);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const closeMenuRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const restoreMenuFocus = useRef(false);
+
+  const closeMobileNav = () => {
+    restoreMenuFocus.current = true;
+    setMobileNav(false);
+  };
+
+  useEffect(() => {
+    if (!mobileNav && restoreMenuFocus.current) {
+      restoreMenuFocus.current = false;
+      menuRef.current?.focus();
+    }
+  }, [mobileNav]);
+
+  useEffect(() => {
+    if (!loggedIn) return;
+    const mobile = window.matchMedia("(max-width: 760px)");
+    const onBreakpointChange = () => {
+      if (mobile.matches) {
+        if (sidebarRef.current?.contains(document.activeElement)) menuRef.current?.focus();
+      } else {
+        if (document.activeElement === menuRef.current || document.activeElement === closeMenuRef.current) {
+          sidebarRef.current?.querySelector<HTMLButtonElement>("nav button.active")?.focus();
+        }
+        setMobileNav(false);
+      }
+    };
+    mobile.addEventListener("change", onBreakpointChange);
+    return () => mobile.removeEventListener("change", onBreakpointChange);
+  }, [loggedIn]);
+
+  useEffect(() => {
+    if (!mobileNav || !loggedIn) return;
+    closeMenuRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeMobileNav();
+      }
+      if (event.key === "Tab" && sidebarRef.current) {
+        const items = Array.from(sidebarRef.current.querySelectorAll<HTMLElement>("a, button"))
+          .filter((item) => item.getClientRects().length > 0);
+        if (event.shiftKey && document.activeElement === items[0]) {
+          event.preventDefault();
+          items[items.length - 1]?.focus();
+        } else if (!event.shiftKey && document.activeElement === items[items.length - 1]) {
+          event.preventDefault();
+          items[0]?.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileNav, loggedIn]);
 
   useEffect(() => {
     let active = true;
@@ -245,11 +302,34 @@ export default function Admin() {
       notify("Could not delete the article.");
     }
   };
+  const toggleInquiry = async (item: CmsData["inquiries"][number]) => {
+    const status = item.status === "new" ? "read" : "new";
+    try {
+      if (import.meta.env.DEV) {
+        await updateCms((current) => ({
+          ...current,
+          inquiries: current.inquiries.map((entry) =>
+            entry.id === item.id ? { ...entry, status } : entry,
+          ),
+        }));
+      } else {
+        const response = await fetch(`/api/inquiries/${encodeURIComponent(item.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+        if (!response.ok) throw new Error("Could not update inquiry");
+        if (!await refreshCms()) throw new Error("Could not refresh inquiries");
+      }
+    } catch {
+      notify("Could not update the inquiry. Refresh and try again.");
+    }
+  };
   const selectSection = (next: Section) => {
     setSection(next);
     setListing(null);
     setArticle(null);
-    setMobileNav(false);
+    if (mobileNav) closeMobileNav();
   };
   const filteredListings = data.listings.filter(
     (item) =>
@@ -312,12 +392,28 @@ export default function Admin() {
 
   return (
     <div className="cms-shell">
-      <aside className={`cms-sidebar ${mobileNav ? "is-open" : ""}`}>
+      <aside
+        ref={sidebarRef}
+        id="cms-sidebar"
+        className={`cms-sidebar ${mobileNav ? "is-open" : ""}`}
+        role={mobileNav ? "dialog" : undefined}
+        aria-modal={mobileNav || undefined}
+        aria-label={mobileNav ? "Admin menu" : undefined}
+      >
         <div className="cms-side-head">
           <a href="/" aria-label="Kuya Bahay website">
             <Logo />
           </a>
           <span>Workspace</span>
+          <button
+            ref={closeMenuRef}
+            className="cms-menu-close"
+            type="button"
+            aria-label="Close admin menu"
+            onClick={closeMobileNav}
+          >
+            ×
+          </button>
         </div>
         <nav aria-label="CMS sections">
           {sections.map((item) => (
@@ -348,13 +444,15 @@ export default function Admin() {
           </button>
         </div>
       </aside>
-      <div className="cms-main">
+      <div className="cms-main" inert={mobileNav}>
         <header className="cms-topbar">
           <button
+            ref={menuRef}
             className="cms-menu"
             type="button"
-            onClick={() => setMobileNav(!mobileNav)}
+            onClick={() => setMobileNav(true)}
             aria-expanded={mobileNav}
+            aria-controls="cms-sidebar"
             aria-label="Toggle admin menu"
           >
             ☰
@@ -418,7 +516,7 @@ export default function Admin() {
                         .length
                     }
                   </strong>
-                  <span>New inquiries</span>
+                  <span>{!import.meta.env.DEV ? "New inquiries (latest 50)" : "New inquiries"}</span>
                 </div>
                 <div>
                   <strong>
@@ -938,7 +1036,9 @@ export default function Admin() {
                 <div>
                   <h1>Inquiries</h1>
                   <p>
-                    Messages submitted through the contact form appear here.
+                    {import.meta.env.DEV
+                      ? "Messages submitted through the contact form appear here."
+                      : "Showing up to 50 most recent inquiries. Older messages are not shown in this view."}
                   </p>
                 </div>
               </div>
@@ -962,22 +1062,7 @@ export default function Admin() {
                       </div>
                       <button
                         className="cms-secondary"
-                        onClick={() => {
-                          void updateCms((current) => ({
-                            ...current,
-                            inquiries: current.inquiries.map((entry) =>
-                              entry.id === item.id
-                                ? {
-                                    ...entry,
-                                    status:
-                                      item.status === "new" ? "read" : "new",
-                                  }
-                                : entry,
-                            ),
-                          })).catch(() =>
-                            notify("Could not update the inquiry."),
-                          );
-                        }}
+                        onClick={() => { void toggleInquiry(item); }}
                       >
                         {item.status === "new" ? "Mark read" : "Mark unread"}
                       </button>
