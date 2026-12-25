@@ -59,7 +59,7 @@ export function CmsPropertiesSection({
         .filter(
           (item) =>
             item.status === "published" &&
-            (!embedded || (item.featured && !item.isDemo && Boolean(item.image))) &&
+            (!embedded || Boolean(item.image)) &&
             (region === "all" || item.city.trim() === region) &&
             (type === "all" || item.type === type) &&
             (price === "all" ||
