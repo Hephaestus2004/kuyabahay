@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import type { Listing } from '../domain/listings'
+import { formatPeso, type Listing } from '../domain/listings'
 
 type Props = { listings: Listing[] }
 
@@ -30,7 +30,9 @@ export function PropertyMap({ listings }: Props) {
       const [latJitter, lngJitter] = jitter(listing.id)
       const point: [number, number] = [center[0] + latJitter, center[1] + lngJitter]
       bounds.push(point)
-      L.marker(point).addTo(map).bindPopup(`<strong>${listing.title}</strong><br>${listing.location || listing.city}<br><small>Approximate area pin</small>`)
+      const details = `${listing.bedrooms ? `${listing.bedrooms} bed · ` : ''}${listing.bathrooms ? `${listing.bathrooms} bath · ` : ''}${listing.area} sqm`
+      const popup = `<article class="property-map-popup"><strong>${listing.title}</strong><span>${listing.location || listing.city}</span><b>${formatPeso(listing.price)}</b><small>${details}</small><em>Approximate area pin</em></article>`
+      L.marker(point).addTo(map).bindPopup(popup, { maxWidth: 260 })
     })
     if (bounds.length) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12 })
     return () => { map.remove() }

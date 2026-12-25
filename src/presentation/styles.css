@@ -61,6 +61,11 @@
 .property-map-hint { position: absolute; z-index: 500; top: 12px; left: 50%; padding: 7px 10px; border: 1px solid rgba(16,43,97,.12); border-radius: 4px; color: #102b61; background: rgba(255,255,255,.9); font-size: 11px; transform: translateX(-50%); pointer-events: none; white-space: nowrap; }
 .leaflet-container { font: inherit; cursor: grab; }
 .leaflet-container:active { cursor: grabbing; }
+.property-map-popup { display: grid; gap: 5px; min-width: 190px; font-family: Arial, Helvetica, sans-serif; }
+.property-map-popup strong { color: #102b61; font-size: 14px; line-height: 1.2; }
+.property-map-popup span, .property-map-popup small { color: #53627d; font-size: 11px; }
+.property-map-popup b { color: #b71931; font-size: 13px; }
+.property-map-popup em { color: #7c879a; font-size: 10px; font-style: normal; }
 .property-map-water { position: absolute; inset: 0 0 58% 60%; border-radius: 0 0 0 70%; background: rgba(82,166,214,.45); }
 .property-map-roads { position: absolute; inset: 18% 0 0; border-top: 3px solid rgba(255,255,255,.7); transform: rotate(-12deg); }
 .property-map-pin { position: absolute; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 2px solid #fff; border-radius: 50% 50% 50% 0; color: #fff; background: var(--clay); box-shadow: 0 3px 8px rgba(9,22,56,.3); transform: translate(-50%, -50%) rotate(-45deg); }
