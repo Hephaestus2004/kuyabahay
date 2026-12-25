@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs><linearGradient id="kb" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b71931"/><stop offset=".55" stop-color="#153e96"/><stop offset="1" stop-color="#081d55"/></linearGradient></defs>
-  <circle cx="32" cy="32" r="30" fill="url(#kb)"/>
-  <text x="32" y="38" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="800" fill="#fff">KB</text>
+  <rect width="64" height="64" rx="14" fill="url(#kb)"/>
+  <path d="M14 31 32 15l18 16M19 29v21h26V29M28 50V37h8v13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

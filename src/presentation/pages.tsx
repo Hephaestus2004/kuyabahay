@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { Listing } from '../domain/listings'
 import { formatPeso } from '../domain/listings'
 import { useCases } from '../composition/container'
 import { Icon } from './Icon'
@@ -50,7 +51,9 @@ function CalculatorPage() {
 }
 
 function MapPage() {
-  return <PageShell eyebrow="Explore properties" title="Browse available properties" description="A property map is not available because listings do not include verified map coordinates. Browse published properties in the catalog instead."><section className="compare-empty"><div className="empty-icon"><Icon name="area" /></div><h2>Explore the catalog</h2><p>Filter available listings by location, property type, and price.</p><a className="button button-primary" href="/properties">View properties <Icon name="arrow" size={16} /></a></section></PageShell>
+  const { listings, ready } = useCms()
+  const mapped = listings.filter((item) => item.status === 'published' && (item.location?.trim() || item.city?.trim()))
+  return <PageShell eyebrow="Explore properties" title="Find a property" description="Explore approximate area pins for published properties. Pins are illustrative until verified coordinates are available."><section className="property-map-layout"><div className="property-map-canvas" role="img" aria-label={`Approximate property map with ${mapped.length} pins`}><div className="property-map-water" /><div className="property-map-roads" />{mapped.map((item, index) => { const angle = index * 2.39996; const radius = 12 + (index % 7) * 5; const x = 50 + Math.cos(angle) * radius; const y = 50 + Math.sin(angle) * radius * .72; return <button key={item.id} type="button" className="property-map-pin" style={{ left: `${x}%`, top: `${y}%` }} title={`${item.title} — ${item.location || item.city}`} aria-label={`${item.title}, approximate location near ${item.location || item.city}`}><span>{index + 1}</span></button> })}<div className="property-map-label">Approximate area view</div></div><aside className="property-map-list"><h2>{mapped.length} properties</h2>{mapped.slice(0, 12).map((item) => <a key={item.id} href="/properties" className="property-map-item"><strong>{item.title}</strong><span>{item.location || item.city}</span></a>)}{mapped.length > 12 && <p>Showing the first 12 nearby listings. Browse the full catalog for all properties.</p>} {!ready && <p>Loading properties…</p>}</aside></section></PageShell>
 }
 
 function ComparePage() {

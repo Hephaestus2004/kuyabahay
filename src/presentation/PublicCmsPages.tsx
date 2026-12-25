@@ -48,6 +48,10 @@ export function CmsPropertiesSection({
   const [type, setType] = useState("all");
   const [price, setPrice] = useState("all");
   const [sort, setSort] = useState("newest");
+  const [search, setSearch] = useState("");
+  const [pageSize, setPageSize] = useState(30);
+  const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState<'standard' | 'grid'>('standard');
   const areas = useMemo(
     () => [...new Set(listings.filter((item) => item.status === "published").map((item) => item.city.trim()).filter(Boolean))].sort(),
     [listings],
@@ -58,9 +62,10 @@ export function CmsPropertiesSection({
         .filter(
           (item) =>
             item.status === "published" &&
-            (!embedded || Boolean(item.image)) &&
-            (region === "all" || item.city.trim() === region) &&
-            (type === "all" || item.type === type) &&
+             (!embedded || Boolean(item.image)) &&
+             (!search || `${item.title} ${item.location} ${item.city} ${item.type}`.toLowerCase().includes(search.trim().toLowerCase())) &&
+             (region === "all" || item.city.trim() === region) &&
+             (type === "all" || item.type === type) &&
             (price === "all" ||
               (price === "5" && item.price <= 5000000) ||
               (price === "10" &&
@@ -75,8 +80,11 @@ export function CmsPropertiesSection({
               ? b.price - a.price
               : 0,
         ),
-    [listings, embedded, region, type, price, sort],
+    [listings, embedded, search, region, type, price, sort],
   );
+  const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
+  const pageListings = visible.slice((page - 1) * pageSize, page * pageSize);
+  useEffect(() => { setPage(1); }, [search, region, type, price, sort, pageSize, embedded]);
   const Heading = embedded ? "h2" : "h1";
   const featured = embedded && synced
     ? listings.filter((item) => item.status === "published" && item.featured && !item.isDemo && item.image).slice(0, 3)
@@ -108,7 +116,8 @@ export function CmsPropertiesSection({
       {embedded && ready && featured.length === 0 && <p className="intro-mobile-featured-empty">Featured listings will appear here when verified properties are published.</p>}
       <div className="catalog-reveal">
         <section className="catalog-toolbar">
-          <div className="catalog-selects">
+          <div className="catalog-search-row"><label className="catalog-search"><Icon name="search" /><span className="sr-only">Search properties</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search properties, cities, or areas" /></label><div className="catalog-view-toggle" role="group" aria-label="Property view"><button type="button" aria-pressed={viewMode === 'standard'} onClick={() => setViewMode('standard')}><Icon name="list" size={16} /> Standard</button><button type="button" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')}><Icon name="grid" size={16} /> Grid</button></div></div>
++          <div className="catalog-selects">
             <label>
               Area
               <select
@@ -149,6 +158,7 @@ export function CmsPropertiesSection({
           <div className="catalog-summary">
             <strong>{visible.length}</strong>
             <span>properties</span>
+            <label>Per page<select value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))}><option value="20">20</option><option value="30">30</option><option value="50">50</option></select></label>
           </div>
         </section>
         <section className="catalog-results">
@@ -157,8 +167,8 @@ export function CmsPropertiesSection({
             <a className="text-link" href="/properties/compare">Compare selected ({comparisonIds.length})</a>
           </div>
           {visible.length ? (
-            <div className="mini-grid">
-              {visible.map((item) => (
+            <div className={`mini-grid mini-grid-${viewMode}`}>
+              {pageListings.map((item) => (
                 <article className="mini-listing" key={item.id}>
                   <div className="cms-public-photo">
                     <img src={item.image} alt={item.imageAlt} loading="lazy" />
@@ -207,6 +217,7 @@ export function CmsPropertiesSection({
               </p>
             </div>
           )}
+          {totalPages > 1 && <nav className="catalog-pagination" aria-label="Property pages"><button type="button" disabled={page === 1} onClick={() => setPage((current) => current - 1)}>Previous</button><span>Page {page} of {totalPages}</span><button type="button" disabled={page === totalPages} onClick={() => setPage((current) => current + 1)}>Next</button></nav>}
         </section>
       </div>
     </div>
