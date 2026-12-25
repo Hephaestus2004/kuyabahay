@@ -40,7 +40,16 @@ async function state(env: Env): Promise<{ data: CmsData; revision: number }> {
   await env.DB.prepare('INSERT OR IGNORE INTO cms_state (id, data, revision) VALUES (1, ?, 1)').bind(JSON.stringify(seed)).run()
   const row = await env.DB.prepare('SELECT data, revision FROM cms_state WHERE id = 1').first<{ data: string; revision: number }>()
   if (!row) throw new Error('CMS unavailable')
-  return { data: JSON.parse(row.data), revision: row.revision }
+  const data = JSON.parse(row.data) as CmsData
+  const existingIds = new Set(data.listings.map((listing) => listing.id))
+  const missingSamples = seed.listings.filter((listing) => !existingIds.has(listing.id))
+  if (missingSamples.length) {
+    data.listings.push(...missingSamples)
+    await env.DB.prepare('UPDATE cms_state SET data = ?, revision = revision + 1 WHERE id = 1 AND revision = ?')
+      .bind(JSON.stringify(data), row.revision).run()
+    return { data, revision: row.revision + 1 }
+  }
+  return { data, revision: row.revision }
 }
 async function body(request: Request, limit = 20_000) {
   const raw = await request.text()
