@@ -8,6 +8,7 @@ import { Reveal } from './Reveal'
 import { ThemeToggle } from './ThemeToggle'
 import { CmsContactPage, CmsJournalPage, CmsPropertiesSection, useCms } from './PublicCmsPages'
 import { toggleComparison, useComparisonIds } from './comparison'
+import { PropertyMap } from './PropertyMap'
 
 export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -53,7 +54,7 @@ function CalculatorPage() {
 function MapPage() {
   const { listings, ready } = useCms()
   const mapped = listings.filter((item) => item.status === 'published' && (item.location?.trim() || item.city?.trim()))
-  return <PageShell eyebrow="Explore properties" title="Find a property" description="Explore approximate area pins for published properties. Pins are illustrative until verified coordinates are available."><section className="property-map-layout"><div className="property-map-canvas" role="img" aria-label={`Approximate property map with ${mapped.length} pins`}><div className="property-map-water" /><div className="property-map-roads" />{mapped.map((item, index) => { const angle = index * 2.39996; const radius = 12 + (index % 7) * 5; const x = 50 + Math.cos(angle) * radius; const y = 50 + Math.sin(angle) * radius * .72; return <button key={item.id} type="button" className="property-map-pin" style={{ left: `${x}%`, top: `${y}%` }} title={`${item.title} — ${item.location || item.city}`} aria-label={`${item.title}, approximate location near ${item.location || item.city}`}><span>{index + 1}</span></button> })}<div className="property-map-label">Approximate area view</div></div><aside className="property-map-list"><h2>{mapped.length} properties</h2>{mapped.slice(0, 12).map((item) => <a key={item.id} href="/properties" className="property-map-item"><strong>{item.title}</strong><span>{item.location || item.city}</span></a>)}{mapped.length > 12 && <p>Showing the first 12 nearby listings. Browse the full catalog for all properties.</p>} {!ready && <p>Loading properties…</p>}</aside></section></PageShell>
+  return <PageShell eyebrow="Explore properties" title="Find a property" description="Explore approximate area pins for published properties. Pins are illustrative until verified coordinates are available."><section className="property-map-layout"><PropertyMap listings={mapped} /><aside className="property-map-list"><h2>{mapped.length} properties</h2>{mapped.slice(0, 12).map((item) => <a key={item.id} href="/properties" className="property-map-item"><strong>{item.title}</strong><span>{item.location || item.city}</span></a>)}{mapped.length > 12 && <p>Showing the first 12 nearby listings. Browse the full catalog for all properties.</p>} {!ready && <p>Loading properties…</p>}</aside></section></PageShell>
 }
 
 function ComparePage() {
