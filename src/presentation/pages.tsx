@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { contactDetails } from '../adapters/directContactAdapter'
 import { formatPeso } from '../domain/listings'
 import { useCases } from '../composition/container'
 import { Icon } from './Icon'
 import { Logo } from './Logo'
 import { Reveal } from './Reveal'
 import { ThemeToggle } from './ThemeToggle'
+import { SkylineFooter } from './SkylineFooter'
 import { CmsContactPage, CmsJournalPage, CmsPropertiesSection, useCms } from './PublicCmsPages'
 import { toggleComparison, useComparisonIds } from './comparison'
 
@@ -27,7 +27,7 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
-  return <footer className="reference-footer"><div className="footer-main"><div><a className="brand footer-brand" href="/"><Logo /></a><p className="footer-copy">Thoughtful listings and direct guidance for your next place.</p></div><div><h3>Quick Links</h3><a href="/blog">Blog</a><a href="/about">About</a><a href="/contact">Contact Us</a></div><div><h3>Services</h3><a href="/properties">Browse properties</a><a href="/calculator">Mortgage calculator</a></div><div className="footer-contact"><h3>Contact Kuya Bahay</h3><a href={useCases.callKuyaBahay()}><Icon name="phone" size={15} /> {contactDetails.phone}</a><a href={`mailto:${contactDetails.email}`}>{contactDetails.email}</a></div></div><div className="footer-bottom"><span>Â© 2026 Kuya Bahay Â· Demo build</span><span><a href="/privacy-policy">Privacy</a> Â· <a href="/terms-of-service">Terms</a> Â· <a href="/contact">Contact</a></span></div></footer>
+  return <SkylineFooter />
 }
 
 function PageShell({ eyebrow, title, description, children }: { eyebrow: string; title: string; description: string; children: ReactNode }) {

@@ -1,7 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react'
 import type { Listing, ListingQuery } from '../domain/listings'
 import { formatPeso } from '../domain/listings'
-import { contactDetails } from '../adapters/directContactAdapter'
 import { refreshCms, subscribeCms } from '../adapters/localCmsStore'
 import Admin from './Admin'
 import { useCms } from './PublicCmsPages'
@@ -13,6 +12,7 @@ import { Reveal } from './Reveal'
 import { SecondaryPage } from './pages'
 import { ThemeToggle } from './ThemeToggle'
 import { PropertyIntro } from './PropertyIntro'
+import { SkylineFooter } from './SkylineFooter'
 import './styles.css'
 
 const initialQuery: ListingQuery = { search: '', transaction: 'all', type: 'all', maxPrice: null }
@@ -51,7 +51,7 @@ function HomePage() {
       <Reveal><section className="steps-section" id="how-it-works" aria-labelledby="steps-heading"><div className="section-intro"><h2 id="steps-heading">From shortlist to hello.</h2></div><div className="steps-list"><div><h3>Explore</h3><p>Browse a focused set of places with the details that help you decide if it is worth a closer look.</p></div><div><h3>Ask</h3><p>Send a message or call directly, with the listing already attached to your question.</p></div><div><h3>Move forward</h3><p>Get practical guidance on viewing, next steps, and whether the place fits your plans.</p></div></div></section></Reveal>
       <Reveal><section className="newsletter-section" id="newsletter"><div><h2>Good places, when they appear.</h2><p>Get occasional new-listing notes and practical property updates from Kuya Bahay.</p></div><form onSubmit={handleNewsletter}><label className="sr-only" htmlFor="newsletter-email">Email address</label><input id="newsletter-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Your email address" required /><button className="button button-light" type="submit">Subscribe <Icon name="arrow" size={16} /></button>{newsletterState === 'success' && <span className="form-status success"><Icon name="check" size={15} /> Youâ€™re on the list.</span>}{newsletterState === 'error' && <span className="form-status error">Please enter a valid email.</span>}</form></section></Reveal>
     </main>
-    <footer className="site-footer"><div className="footer-main"><div><a className="brand footer-brand" href="#top"><Logo /></a><p className="footer-copy">Thoughtful listings and direct guidance for your next place.</p></div><div className="footer-contact"><span>Talk to Kuya Bahay</span><a href={useCases.callKuyaBahay()}><Icon name="phone" size={16} /> {contactDetails.phone}</a><a href={`mailto:${contactDetails.email}`}>{contactDetails.email}</a></div></div><div className="footer-bottom"><span>© 2026 Kuya Bahay · Demo build</span><span><a href="/privacy-policy">Privacy</a> · <a href="/terms-of-service">Terms</a></span></div></footer>
+    <SkylineFooter />
   </div>
 }
 
