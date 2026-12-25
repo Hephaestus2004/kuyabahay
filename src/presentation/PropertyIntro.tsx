@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getCityMapDataUri } from './cityMap'
+import { formatPeso } from '../domain/listings'
+import { useCms } from './PublicCmsPages'
 import { PropertiesSection, SiteFooter, SiteHeader } from './pages'
 
 type IntroHome = {
@@ -48,6 +50,9 @@ const RED_SIZE = 640
 const BLUE_SIZE = 780
 
 export function PropertyIntro() {
+  const { listings, ready, synced } = useCms()
+  const leadListing = synced ? listings.find((item) => item.status === 'published' && item.featured && !item.isDemo && item.image)
+    ?? listings.find((item) => item.status === 'published' && !item.isDemo && item.image) : undefined
   const trackRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const mapZoomRef = useRef<HTMLImageElement>(null)
@@ -71,7 +76,8 @@ export function PropertyIntro() {
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [isTouch, setIsTouch] = useState(() => window.matchMedia('(hover: none), (pointer: coarse)').matches)
-  const [navVisible, setNavVisible] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches)
+  const [navVisible, setNavVisible] = useState(() => window.matchMedia('(max-width: 767px), (prefers-reduced-motion: reduce)').matches)
   const [moreVisible, setMoreVisible] = useState(false)
   const [browseReady, setBrowseReady] = useState(false)
   const [selected, setSelected] = useState<IntroHome | null>(null)
@@ -108,19 +114,25 @@ export function PropertyIntro() {
   useEffect(() => {
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     const touchQuery = window.matchMedia('(hover: none), (pointer: coarse)')
+    const mobileQuery = window.matchMedia('(max-width: 767px)')
     const syncPrefs = () => {
       setReducedMotion(motionQuery.matches)
       setIsTouch(touchQuery.matches)
+      setMobile(mobileQuery.matches)
+      if (mobileQuery.matches) setNavVisible(true)
     }
     motionQuery.addEventListener('change', syncPrefs)
     touchQuery.addEventListener('change', syncPrefs)
+    mobileQuery.addEventListener('change', syncPrefs)
     return () => {
       motionQuery.removeEventListener('change', syncPrefs)
       touchQuery.removeEventListener('change', syncPrefs)
+      mobileQuery.removeEventListener('change', syncPrefs)
     }
   }, [])
 
   useEffect(() => {
+    if (mobile) return
     const track = trackRef.current
     const stage = stageRef.current
     const folder = folderRef.current
@@ -594,7 +606,7 @@ export function PropertyIntro() {
       window.removeEventListener('pointermove', onPointerMove)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [reducedMotion, isTouch])
+  }, [reducedMotion, isTouch, mobile])
 
   return (
     <div className="intro-landing">
@@ -605,6 +617,20 @@ export function PropertyIntro() {
       <button type="button" className={`intro-more${moreVisible ? ' is-visible' : ''}`} onClick={handleSeeMore} disabled={!browseReady}>
         <span className="intro-more-label">Browse properties</span><span className="intro-more-arrow" aria-hidden="true">↗</span>
       </button>
+
+      <section className="intro-mobile-hero" aria-labelledby="intro-mobile-title">
+        <div className="intro-mobile-copy">
+          <h1 id="intro-mobile-title">Find a place to <span>call yours.</span></h1>
+          <p>Explore properties with a real person to guide your next step.</p>
+          <a className="intro-mobile-cta" href="#properties">Browse properties <span aria-hidden="true">→</span></a>
+          <a className="intro-mobile-contact" href="/contact">Talk to Kuya Bahay</a>
+        </div>
+        {leadListing && <div className="intro-mobile-visual">
+          <img src={leadListing.image} alt={leadListing.imageAlt || leadListing.title} fetchPriority="high" />
+          <div className="intro-mobile-visual-caption"><span>{leadListing.location}</span><strong>{formatPeso(leadListing.price)}</strong></div>
+        </div>}
+        {ready && !leadListing && <p className="intro-mobile-availability">No verified listing photo is available in this preview. Browse the catalog to see what is currently published.</p>}
+      </section>
 
       <div className="intro-track" ref={trackRef}>
         <div className="intro-stage" ref={stageRef}>
