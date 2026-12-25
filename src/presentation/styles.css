@@ -35,6 +35,7 @@
 .catalog-summary span { color: var(--muted); font-size: 11px; }
 .catalog-summary .button { grid-column: 1 / -1; margin-top: 9px; }
 .catalog-results { max-width: 1184px; margin: 0 auto; padding: 80px 28px; }
+.catalog-reveal { opacity: 1; transform: none; }
 .mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .mini-listing { display: block; min-width: 0; overflow: hidden; border: 1px solid var(--line); background: var(--surface); transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
 .mini-listing:hover { transform: translateY(-4px); border-color: #9eb4df; box-shadow: 0 16px 34px rgba(16,43,97,.12); }

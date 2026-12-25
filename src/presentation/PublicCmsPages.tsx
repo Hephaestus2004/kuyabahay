@@ -9,7 +9,6 @@ import {
 import { formatPeso } from "../domain/listings";
 import { useCases } from "../composition/container";
 import { Icon } from "./Icon";
-import { Reveal } from "./Reveal";
 import { SiteHeader } from "./pages";
 import { toggleComparison, useComparisonIds } from "./comparison";
 import "./publicCms.css";
@@ -107,7 +106,7 @@ export function CmsPropertiesSection({
         </div>
       </section>}
       {embedded && ready && featured.length === 0 && <p className="intro-mobile-featured-empty">Featured listings will appear here when verified properties are published.</p>}
-      <Reveal>
+      <div className="catalog-reveal">
         <section className="catalog-toolbar">
           <div className="catalog-selects">
             <label>
@@ -209,7 +208,7 @@ export function CmsPropertiesSection({
             </div>
           )}
         </section>
-      </Reveal>
+      </div>
     </div>
   );
 }
