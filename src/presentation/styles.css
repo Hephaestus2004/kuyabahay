@@ -183,6 +183,7 @@ p { text-wrap: pretty; }
 .sample-note { font-size: 12px; }
 .footer-brand .logo-wordmark { color: #fff; }
 .footer-bottom { color: rgba(255,255,255,.72); }
+@media (max-width: 680px) { body { padding-bottom: 0; } }
 .newsletter-section input { background: #fff; color: #122143; }
 .steps-list > div > span { display: none; }
 .search-controls input::placeholder { color: #3c4d6c; opacity: 1; }
