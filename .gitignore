@@ -7,3 +7,4 @@ vite.config.d.ts
 .data
 .vercel
 .env*
+For reference/

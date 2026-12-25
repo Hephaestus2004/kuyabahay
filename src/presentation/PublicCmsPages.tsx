@@ -59,6 +59,7 @@ export function CmsPropertiesSection({
         .filter(
           (item) =>
             item.status === "published" &&
+            (!embedded || (item.featured && !item.isDemo && Boolean(item.image))) &&
             (region === "all" || item.city.trim() === region) &&
             (type === "all" || item.type === type) &&
             (price === "all" ||
@@ -75,11 +76,11 @@ export function CmsPropertiesSection({
               ? b.price - a.price
               : 0,
         ),
-    [listings, region, type, price, sort],
+    [listings, embedded, region, type, price, sort],
   );
   const Heading = embedded ? "h2" : "h1";
   const featured = embedded && synced
-    ? listings.filter((item) => item.status === "published" && !item.isDemo && item.image).sort((a, b) => Number(b.featured) - Number(a.featured)).slice(0, 3)
+    ? listings.filter((item) => item.status === "published" && item.featured && !item.isDemo && item.image).slice(0, 3)
     : [];
   return (
     <div id={id} className={embedded ? "embedded-properties" : undefined}>
@@ -162,30 +163,38 @@ export function CmsPropertiesSection({
                 <article className="mini-listing" key={item.id}>
                   <div className="cms-public-photo">
                     <img src={item.image} alt={item.imageAlt} loading="lazy" />
-                    {item.isDemo && <span>Sample listing</span>}
+                    <span className="listing-photo-label">Property photo</span>
+                    {item.isDemo && <span className="listing-status-label">Sample listing</span>}
                   </div>
-                  <div>
+                  <div className="mini-listing-body">
                     <p className="listing-location">{item.location}</p>
                     <h3>{item.title}</h3>
-                    <strong>{formatPeso(item.price)}</strong>
-                    <p>{item.summary}</p>
-                    <a
-                      className="text-link listing-inquiry"
-                      href={useCases.messageKuyaBahay(item)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Ask about this place <Icon name="arrow" size={15} />
-                    </a>
-                    <button
-                      className="compare-toggle"
-                      type="button"
-                      aria-pressed={comparisonIds.includes(item.id)}
-                      disabled={!comparisonIds.includes(item.id) && comparisonIds.length >= 3}
-                      onClick={() => toggleComparison(item.id)}
-                    >
-                      {comparisonIds.includes(item.id) ? 'Remove from comparison' : 'Add to comparison'}
-                    </button>
+                    <strong className="mini-listing-price">{formatPeso(item.price)}</strong>
+                    <div className="mini-listing-meta" aria-label="Property details">
+                      {item.type !== 'lot' && <span><Icon name="bed" size={15} /> {item.bedrooms} beds</span>}
+                      {item.type !== 'lot' && <span><Icon name="bath" size={15} /> {item.bathrooms} baths</span>}
+                      <span><Icon name="area" size={15} /> {item.area} sqm</span>
+                    </div>
+                    <p className="mini-listing-summary">{item.summary}</p>
+                    <div className="mini-listing-actions">
+                      <a
+                        className="text-link listing-inquiry"
+                        href={useCases.messageKuyaBahay(item)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Ask about this place <Icon name="arrow" size={15} />
+                      </a>
+                      <button
+                        className="compare-toggle"
+                        type="button"
+                        aria-pressed={comparisonIds.includes(item.id)}
+                        disabled={!comparisonIds.includes(item.id) && comparisonIds.length >= 3}
+                        onClick={() => toggleComparison(item.id)}
+                      >
+                        {comparisonIds.includes(item.id) ? '− Compare' : '+ Compare'}
+                      </button>
+                    </div>
                   </div>
                 </article>
               ))}
