@@ -19,7 +19,7 @@ export function PropertyMap({ listings }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!ref.current) return
-    const map = L.map(ref.current, { scrollWheelZoom: false }).setView([14.5995, 120.9842], 6)
+    const map = L.map(ref.current, { scrollWheelZoom: true, doubleClickZoom: true, touchZoom: true, dragging: true, keyboard: true, zoomControl: true }).setView([14.5995, 120.9842], 6)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map)
     const bounds: [number, number][] = []
     listings.forEach((listing) => {
@@ -35,5 +35,5 @@ export function PropertyMap({ listings }: Props) {
     if (bounds.length) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12 })
     return () => { map.remove() }
   }, [listings])
-  return <div ref={ref} className="property-map-leaflet" aria-label="OpenStreetMap showing approximate property areas" />
+  return <div className="property-map-frame"><div className="property-map-hint">Scroll or pinch to zoom · Drag to explore · Click a pin for details</div><div ref={ref} className="property-map-leaflet" aria-label="OpenStreetMap showing approximate property areas" /></div>
 }
