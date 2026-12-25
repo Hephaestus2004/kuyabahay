@@ -14,8 +14,13 @@ export function SiteHeader() {
   useEffect(() => {
     if (!menuOpen) return
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
+    const previousOverflow = document.body.style.overflow
+    if (window.matchMedia('(max-width: 1023px)').matches) document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
   }, [menuOpen])
 
   return <header className="reference-header"><a className="brand" href="/"><Logo /></a><button className="floating-menu-toggle" type="button" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="mobile-site-menu" onClick={() => setMenuOpen((open) => !open)}><Icon name={menuOpen ? 'close' : 'menu'} size={22} /></button><nav className="reference-nav" aria-label="Primary navigation"><a href="/properties">Properties</a><a href="/calculator">Calculator</a><a href="/blog">Blog</a><a href="/about">About</a></nav><div className="reference-tools"><a className="utility-link" href="/properties/compare">Compare</a><ThemeToggle /></div><nav id="mobile-site-menu" className={`floating-menu${menuOpen ? ' is-open' : ''}`} aria-label="Mobile navigation" inert={!menuOpen}><a href="/properties">Properties</a><a href="/calculator">Calculator</a><a href="/blog">Blog</a><a href="/about">About</a><a href="/properties/compare">Compare</a><a href="/contact">Contact</a><div className="floating-menu-theme"><span>Appearance</span><ThemeToggle /></div></nav></header>

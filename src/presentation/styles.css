@@ -245,6 +245,7 @@ h1 em { color: var(--clay); background: none; animation: none; }
 /* Seamless landing intro transitioning directly into the Properties catalog. */
 .intro-landing { --intro-bg: #f5f7fc; --intro-ink: #102b61; --intro-card: #fff; --intro-mark: #2454a0; background: var(--intro-bg); color: var(--intro-ink); }
 :root[data-theme='dark'] .intro-landing { --intro-bg: #0c1530; --intro-ink: #f5f7fc; --intro-card: #121f42; --intro-mark: #2454a0; }
+.intro-mobile-hero { display: none; }
 .intro-track { position: relative; height: 800vh; font-family: "Bricolage Grotesque", system-ui, sans-serif; }
 .intro-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; isolation: isolate; text-align: center; background: var(--intro-bg); color: var(--intro-ink); }
 
@@ -326,6 +327,45 @@ h1 em { color: var(--clay); background: none; animation: none; }
   .intro-folder { width: min(88vw, 440px); }
 }
 
+@media (max-width: 767px) {
+  .intro-navigation { position: relative; inset: auto; visibility: visible; transform: none; transition: none; }
+  .intro-navigation .reference-header { border-bottom: 0; }
+  .intro-more, .intro-track, .intro-dialog { display: none; }
+  .intro-mobile-hero { display: flex; flex-direction: column; padding: 34px 20px 36px; background: var(--intro-bg); color: var(--intro-ink); font-family: "Bricolage Grotesque", system-ui, sans-serif; }
+  .intro-mobile-copy { max-width: 540px; margin: 0 auto; width: 100%; }
+  .intro-mobile-copy h1 { max-width: 12ch; margin: 0 0 20px; font-family: inherit; font-size: clamp(2.7rem, 11vw, 4.7rem); line-height: 1.02; letter-spacing: -.035em; text-wrap: balance; }
+  .intro-mobile-copy h1 span { color: #b71931; }
+  :root[data-theme='dark'] .intro-mobile-copy h1 span { color: #ff8f9d; }
+  .intro-mobile-copy p { max-width: 32ch; margin: 0 0 24px; font-size: 1rem; line-height: 1.5; }
+  .intro-mobile-cta { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 56px; padding: 12px 20px; border-radius: 12px; background: #153e96; color: #fff; font-size: 1rem; font-weight: 700; }
+  .intro-mobile-cta span { font-size: 1.5rem; line-height: 1; }
+  .intro-mobile-cta:focus-visible, .intro-mobile-contact:focus-visible { outline: 3px solid #b71931; outline-offset: 3px; }
+  .intro-mobile-contact { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 10px; padding: 10px 18px; border: 1px solid var(--intro-ink); border-radius: 12px; color: var(--intro-ink); font-size: .95rem; font-weight: 700; }
+  .intro-mobile-visual { position: relative; width: min(100%, 540px); margin: 28px auto 0; overflow: hidden; border-radius: 16px; background: #dce6f8; }
+  .intro-mobile-visual img { width: 100%; height: clamp(185px, 52vw, 295px); object-fit: cover; object-position: center; }
+  .intro-mobile-visual-caption { position: absolute; right: 12px; bottom: 12px; left: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 12px; border-radius: 8px; background: #102b61; color: #fff; font-size: .85rem; }
+  .intro-mobile-visual-caption strong { font-variant-numeric: tabular-nums; }
+  .intro-mobile-availability { max-width: 540px; margin: 28px auto 0 !important; padding: 16px; border-radius: 12px; background: var(--surface); color: var(--ink); }
+  .intro-properties-main .embedded-properties { scroll-margin-top: 12px; }
+  .embedded-properties > .page-intro { display: none; }
+  .intro-landing .intro-properties-main { font-family: "Bricolage Grotesque", system-ui, sans-serif; }
+  .intro-landing .intro-properties-main h2, .intro-landing .intro-properties-main h3 { font-family: inherit; letter-spacing: -.03em; }
+  .intro-landing .intro-properties-main .reveal { opacity: 1; transform: none; transition: none; }
+  .intro-mobile-featured { padding: 12px 20px 0; background: var(--paper); }
+  .intro-mobile-featured h2 { margin: 0 auto 18px; max-width: 540px; font-size: 1.65rem; }
+  .intro-mobile-featured-grid { display: grid; gap: 18px; max-width: 540px; margin: 0 auto; }
+  .intro-mobile-feature { overflow: hidden; border-radius: 14px; background: var(--surface); box-shadow: 0 8px 25px rgba(7, 19, 43, .1); }
+  .intro-mobile-feature img { width: 100%; aspect-ratio: 1.7; object-fit: cover; }
+  .intro-mobile-feature-info { padding: 16px; }
+  .intro-mobile-feature-info p { margin: 0 0 8px; font-size: .9rem; }
+  .intro-mobile-feature-info h3 { margin: 0 0 8px; font-size: 1.25rem; }
+  .intro-mobile-feature-info strong { display: block; margin-bottom: 8px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .intro-mobile-feature-info a { display: inline-flex; align-items: center; min-height: 44px; color: var(--green); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+  .intro-mobile-featured-empty { max-width: 540px; margin: 0 auto; padding: 16px 20px 8px; color: var(--muted); font-size: .9rem; }
+}
+
+@media (min-width: 768px) { .intro-mobile-featured, .intro-mobile-featured-empty { display: none; } }
+
 /* Touch devices: static map and one still gradient, no magnifier. */
 @media (hover: none), (pointer: coarse) {
   .intro-lens, .intro-blob-blue { display: none; }
@@ -370,4 +410,9 @@ h1 em { color: var(--clay); background: none; animation: none; }
   .site-header .main-nav a { display: flex; align-items: center; min-height: 46px; padding: 10px 14px; border-radius: 9px; font-size: 15px; }
   .site-header .main-nav .mobile-nav-extra { display: flex; }
   .site-header .home-tools, .site-header .header-contact { display: none; }
+}
+@media (max-width: 767px) {
+  .intro-navigation .floating-menu-toggle { width: 44px; height: 44px; border: 0; box-shadow: none; border-radius: 8px; }
+  .intro-navigation .logo-mark { width: 34px; height: 34px; border-radius: 9px; background: var(--green); }
+  .intro-navigation .logo-mark svg { width: 23px; height: 23px; }
 }

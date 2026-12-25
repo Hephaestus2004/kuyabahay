@@ -43,7 +43,7 @@ export function CmsPropertiesSection({
   id?: string;
   embedded?: boolean;
 }) {
-  const { listings, synced } = useCms();
+  const { listings, ready, synced } = useCms();
   const comparisonIds = useComparisonIds(listings, synced);
   const [region, setRegion] = useState("all");
   const [type, setType] = useState("all");
@@ -78,6 +78,9 @@ export function CmsPropertiesSection({
     [listings, region, type, price, sort],
   );
   const Heading = embedded ? "h2" : "h1";
+  const featured = embedded && synced
+    ? listings.filter((item) => item.status === "published" && !item.isDemo && item.image).sort((a, b) => Number(b.featured) - Number(a.featured)).slice(0, 3)
+    : [];
   return (
     <div id={id} className={embedded ? "embedded-properties" : undefined}>
       <section className="page-intro">
@@ -87,6 +90,22 @@ export function CmsPropertiesSection({
           Philippines.
         </p>
       </section>
+      {featured.length > 0 && <section className="intro-mobile-featured" aria-labelledby="intro-featured-title">
+        <h2 id="intro-featured-title">Places to explore</h2>
+        <div className="intro-mobile-featured-grid">
+          {featured.map((item) => <article className="intro-mobile-feature" key={item.id}>
+            <img src={item.image} alt={item.imageAlt || item.title} loading="lazy" />
+            <div className="intro-mobile-feature-info">
+              <p>{item.location}</p>
+              <h3>{item.title}</h3>
+              <strong>{formatPeso(item.price)}</strong>
+              <p>{item.bedrooms > 0 ? `${item.bedrooms} bed` : 'Lot'}{item.bathrooms > 0 ? ` · ${item.bathrooms} bath` : ''}</p>
+              <a href={useCases.messageKuyaBahay(item)} target="_blank" rel="noreferrer">Ask about this place</a>
+            </div>
+          </article>)}
+        </div>
+      </section>}
+      {embedded && ready && featured.length === 0 && <p className="intro-mobile-featured-empty">Featured listings will appear here when verified properties are published.</p>}
       <Reveal>
         <section className="catalog-toolbar">
           <div className="catalog-selects">
