@@ -1,5 +1,6 @@
 {
   "name": "kuyabahay-cms",
+  "account_id": "181e2d47b616b033c14cb398e3569e7f",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
@@ -8,7 +9,7 @@
   "d1_databases": [{
     "binding": "DB",
     "database_name": "kuyabahay-cms",
-    "database_id": "a526f34d-817a-4966-a12d-17fe197414c6",
+    "database_id": "b871203a-b55c-4815-8b4f-3e97ee9bde03",
     "migrations_dir": "migrations"
   }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "kuyabahay-cms-media" }]
