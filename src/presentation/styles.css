@@ -35,11 +35,12 @@
 .catalog-summary span { color: var(--muted); font-size: 11px; }
 .catalog-summary .button { grid-column: 1 / -1; margin-top: 9px; }
 .catalog-results { max-width: 1184px; margin: 0 auto; padding: 80px 28px; }
-.mini-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.mini-listing { display: grid; grid-template-columns: .9fr 1.1fr; overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
-.mini-listing img { width: 100%; height: 100%; min-height: 250px; object-fit: cover; }
+.mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.mini-listing { display: block; min-width: 0; overflow: hidden; border: 1px solid var(--line); background: var(--surface); transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.mini-listing:hover { transform: translateY(-4px); border-color: #9eb4df; box-shadow: 0 16px 34px rgba(16,43,97,.12); }
+.mini-listing img { width: 100%; aspect-ratio: 1.5 / 1; min-height: 0; object-fit: cover; }
 .mini-listing > div { padding: 22px; }
-.mini-listing h3 { margin-bottom: 9px; font-family: 'Fraunces', Georgia, serif; font-size: 24px; font-weight: 500; line-height: 1.08; }
+.mini-listing h3 { margin-bottom: 9px; font-family: Arial, Helvetica, sans-serif; font-size: 24px; font-weight: 700; line-height: 1.08; }
 .mini-listing strong { display: block; margin-bottom: 22px; color: var(--green); font-size: 14px; }
 .filter-panel { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 12px; }
 .empty-state.centered, .compare-empty { display: grid; justify-items: center; text-align: center; max-width: 720px; margin: 20px auto 100px; padding: 74px 28px; border: 1px dashed #b8c5bf; background: #fafbf7; }
@@ -103,6 +104,7 @@
 .reference-footer .footer-main > div:not(:first-child) a { display: block; margin: 0 0 10px; color: rgba(255,255,255,.65); font-size: 12px; }
 .reference-footer .footer-brand .brand-mark { background: var(--lime); } .reference-footer .footer-brand strong { color: #fff; } .reference-footer .footer-brand small, .reference-footer .footer-copy { color: rgba(255,255,255,.55); } .reference-footer .footer-copy { max-width: 28ch; margin-top: 18px; font-size: 12px; line-height: 1.5; } .reference-footer .footer-contact a { display: flex; align-items: center; gap: 8px; color: rgba(255,255,255,.7); font-size: 12px; }
 .reference-footer .footer-bottom { display: flex; justify-content: space-between; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.15); color: rgba(255,255,255,.4); font-size: 10px; }
+@media (max-width: 1180px) { .mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .reference-header { flex-wrap: wrap; } .reference-nav { order: 3; width: 100%; justify-content: space-between; margin: 8px 0 0; } .reference-tools { margin-left: auto; } .catalog-toolbar, .contact-layout, .calculator-layout { align-items: stretch; flex-direction: column; grid-template-columns: 1fr; } .catalog-selects, .filter-panel { grid-template-columns: repeat(2, 1fr); } .catalog-summary { align-self: start; } .mini-grid, .about-story, .value-grid { grid-template-columns: 1fr; } .about-story { gap: 40px; } .reference-footer .footer-main { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 680px) { .site-header { padding: 15px 20px; } .home-tools { display: none; } .reference-header { gap: 10px; padding: 15px 20px; } .reference-nav { gap: 12px; overflow-x: auto; font-size: 11px; } .reference-tools { display: none; } .page-intro { padding: 58px 20px 45px; } .page-intro h1 { font-size: 55px; } .catalog-toolbar, .filter-panel, .contact-layout, .calculator-layout, .catalog-results { padding-right: 20px; padding-left: 20px; } .catalog-selects, .filter-panel, .field-row { grid-template-columns: 1fr; } .mini-listing { grid-template-columns: 1fr; } .mini-listing img { aspect-ratio: 1.5 / 1; min-height: 0; } .map-toolbar { grid-template-columns: 1fr; margin: 0 20px; padding: 30px 0; } .map-canvas { margin-right: 20px; margin-left: 20px; } .reference-footer { padding-right: 20px; padding-left: 20px; } .reference-footer .footer-main { grid-template-columns: 1fr; } .reference-footer .footer-bottom { flex-direction: column; gap: 12px; } .login-page > .brand { top: 20px; left: 20px; } }
 
