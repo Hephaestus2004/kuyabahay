@@ -31,8 +31,10 @@ export function PropertyMap({ listings }: Props) {
       const point: [number, number] = [center[0] + latJitter, center[1] + lngJitter]
       bounds.push(point)
       const details = `${listing.bedrooms ? `${listing.bedrooms} bed · ` : ''}${listing.bathrooms ? `${listing.bathrooms} bath · ` : ''}${listing.area} sqm`
-      const popup = `<article class="property-map-popup"><strong>${listing.title}</strong><span>${listing.location || listing.city}</span><b>${formatPeso(listing.price)}</b><small>${details}</small><em>Approximate area pin</em></article>`
-      L.marker(point).addTo(map).bindPopup(popup, { maxWidth: 260 })
+      const category = listing.type === 'condo' ? 'C' : listing.type === 'lot' ? 'L' : 'H'
+      const icon = L.divIcon({ className: `property-map-marker property-map-marker-${listing.type}`, html: `<span><img src="/favicon.svg" alt="" /><b>${category}</b></span>`, iconSize: [38, 46], iconAnchor: [19, 46], popupAnchor: [0, -42] })
+      const popup = `<article class="property-map-popup"><strong>${listing.title}</strong><span>${listing.location || listing.city}</span><b>${formatPeso(listing.price)}</b><small>${details}</small><em>Approximate area pin · ${listing.type}</em></article>`
+      L.marker(point, { icon }).addTo(map).bindPopup(popup, { maxWidth: 260 })
     })
     if (bounds.length) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12 })
     return () => { map.remove() }
