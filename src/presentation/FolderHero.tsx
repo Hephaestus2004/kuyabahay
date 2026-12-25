@@ -6,6 +6,7 @@ import { Icon } from './Icon'
 
 const PHOTO_START = 0.12
 const PHOTO_END = 0.90
+const heroListings = sampleListings.slice(0, 5)
 
 const smoothstep = (value: number) => value * value * (3 - 2 * value)
 const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value))
@@ -39,7 +40,7 @@ export function FolderHero() {
   const bottomLineY = 17 * opening
   const hintOpacity = clamp(1 - progress / 0.08)
   const carousel = smoothstep(clamp((progress - 0.82) / 0.12))
-  const share = (PHOTO_END - PHOTO_START) / sampleListings.length
+  const share = (PHOTO_END - PHOTO_START) / heroListings.length
 
   return <section ref={wrapperRef} className="folder-hero" aria-label="Featured properties reveal">
     <div className="folder-stage">
@@ -48,12 +49,12 @@ export function FolderHero() {
       <div className="folder" style={{ transform: `translate(-50%, calc(-50% + ${folderY}vh))`, height: `${folderHeight}vh` }}>
         <div className="folder-back" style={{ opacity: 1 - carousel }} />
         <div className="folder-card-stack">
-          {sampleListings.map((listing, index) => {
+          {heroListings.map((listing, index) => {
             const local = clamp((progress - PHOTO_START - index * share) / share)
             const rise = (22 + index * 1.5) * smoothstep(local) * (1 - carousel)
             const opacity = clamp(local * 5)
             const rotation = (index % 2 === 0 ? 2 : -2) * (1 - carousel)
-            const x = (index - (sampleListings.length - 1) / 2) * 150 * carousel
+            const x = (index - (heroListings.length - 1) / 2) * 150 * carousel
             const width = 90 - carousel * 32
             return <article key={listing.id} className="folder-property-card" style={{ opacity, visibility: local ? 'visible' : 'hidden', width: `${width}%`, transform: `translateX(${x}px) translateY(${-rise}vh) rotate(${rotation}deg)`, zIndex: index + 1 }}>
               <img src={listing.image} alt={listing.imageAlt} loading="lazy" />
