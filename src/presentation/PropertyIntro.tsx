@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { getCityMapDataUri } from './cityMap'
 import { formatPeso } from '../domain/listings'
 import { useCms } from './PublicCmsPages'
-import { PropertiesSection, SiteFooter, SiteHeader } from './pages'
+import { PropertiesSection, SiteHeader } from './pages'
 
 type IntroHome = {
   title: string
@@ -707,7 +707,6 @@ export function PropertyIntro() {
       <main className="intro-properties-main">
         <PropertiesSection id="properties" embedded />
       </main>
-      <SiteFooter />
 
       <dialog className="intro-dialog" ref={dialogRef}>
         {selected && (

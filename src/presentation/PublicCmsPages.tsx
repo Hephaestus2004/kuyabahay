@@ -10,7 +10,7 @@ import { formatPeso } from "../domain/listings";
 import { useCases } from "../composition/container";
 import { Icon } from "./Icon";
 import { Reveal } from "./Reveal";
-import { SiteFooter, SiteHeader } from "./pages";
+import { SiteHeader } from "./pages";
 import { toggleComparison, useComparisonIds } from "./comparison";
 import "./publicCms.css";
 
@@ -223,7 +223,6 @@ export function CmsJournalPage({ slug }: { slug?: string }) {
         <main className="reference-main cms-public-wrap">
           <p>Loading article…</p>
         </main>
-        <SiteFooter />
       </>
     );
   if (slug && !article)
@@ -234,7 +233,6 @@ export function CmsJournalPage({ slug }: { slug?: string }) {
           <h1>Article not found</h1>
           <a href="/blog">Back to journal</a>
         </main>
-        <SiteFooter />
       </>
     );
   if (article)
@@ -254,7 +252,6 @@ export function CmsJournalPage({ slug }: { slug?: string }) {
             </div>
           </article>
         </main>
-        <SiteFooter />
       </>
     );
   return (
@@ -311,7 +308,6 @@ export function CmsJournalPage({ slug }: { slug?: string }) {
           )}
         </section>
       </main>
-      <SiteFooter />
     </>
   );
 }
@@ -447,7 +443,6 @@ export function CmsContactPage() {
           </aside>
         </section>
       </main>
-      <SiteFooter />
     </>
   );
 }

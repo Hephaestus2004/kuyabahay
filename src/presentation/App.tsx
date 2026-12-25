@@ -51,7 +51,6 @@ function HomePage() {
       <Reveal><section className="steps-section" id="how-it-works" aria-labelledby="steps-heading"><div className="section-intro"><h2 id="steps-heading">From shortlist to hello.</h2></div><div className="steps-list"><div><h3>Explore</h3><p>Browse a focused set of places with the details that help you decide if it is worth a closer look.</p></div><div><h3>Ask</h3><p>Send a message or call directly, with the listing already attached to your question.</p></div><div><h3>Move forward</h3><p>Get practical guidance on viewing, next steps, and whether the place fits your plans.</p></div></div></section></Reveal>
       <Reveal><section className="newsletter-section" id="newsletter"><div><h2>Good places, when they appear.</h2><p>Get occasional new-listing notes and practical property updates from Kuya Bahay.</p></div><form onSubmit={handleNewsletter}><label className="sr-only" htmlFor="newsletter-email">Email address</label><input id="newsletter-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Your email address" required /><button className="button button-light" type="submit">Subscribe <Icon name="arrow" size={16} /></button>{newsletterState === 'success' && <span className="form-status success"><Icon name="check" size={15} /> Youâ€™re on the list.</span>}{newsletterState === 'error' && <span className="form-status error">Please enter a valid email.</span>}</form></section></Reveal>
     </main>
-    <SkylineFooter />
   </div>
 }
 
@@ -60,7 +59,11 @@ export default function App() {
   const normalizedPath = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
   useEffect(() => { document.title = ({ '/': 'Kuya Bahay | Find a place that feels right', '/properties': 'Properties | Kuya Bahay', '/blog': 'Journal | Kuya Bahay', '/about': 'About | Kuya Bahay', '/calculator': 'Mortgage Calculator | Kuya Bahay', '/contact': 'Contact | Kuya Bahay', '/map': 'Property Map | Kuya Bahay', '/properties/compare': 'Compare Properties | Kuya Bahay', '/admin': 'Admin Login | Kuya Bahay', '/login': 'Admin Login | Kuya Bahay' } as Record<string, string>)[normalizedPath] ?? 'Kuya Bahay | Find a place that feels right' }, [normalizedPath])
   if (normalizedPath === '/admin' || normalizedPath === '/login') return <Admin />
-  if (normalizedPath === '/' || normalizedPath === '') return <PropertyIntro />
-  return normalizedPath === '/home' ? <HomePage /> : <SecondaryPage path={normalizedPath} />
+  const page = normalizedPath === '/' || normalizedPath === ''
+    ? <PropertyIntro />
+    : normalizedPath === '/home'
+      ? <HomePage />
+      : <SecondaryPage path={normalizedPath} />
+  return <>{page}<SkylineFooter /></>
 }
 

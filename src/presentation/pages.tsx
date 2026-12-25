@@ -5,7 +5,6 @@ import { Icon } from './Icon'
 import { Logo } from './Logo'
 import { Reveal } from './Reveal'
 import { ThemeToggle } from './ThemeToggle'
-import { SkylineFooter } from './SkylineFooter'
 import { CmsContactPage, CmsJournalPage, CmsPropertiesSection, useCms } from './PublicCmsPages'
 import { toggleComparison, useComparisonIds } from './comparison'
 
@@ -26,16 +25,12 @@ export function SiteHeader() {
   return <header className="reference-header"><a className="brand" href="/"><Logo /></a><button className="floating-menu-toggle" type="button" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="mobile-site-menu" onClick={() => setMenuOpen((open) => !open)}><Icon name={menuOpen ? 'close' : 'menu'} size={22} /></button><nav className="reference-nav" aria-label="Primary navigation"><a href="/properties">Properties</a><a href="/calculator">Calculator</a><a href="/blog">Blog</a><a href="/about">About</a></nav><div className="reference-tools"><a className="utility-link" href="/properties/compare">Compare</a><ThemeToggle /></div><nav id="mobile-site-menu" className={`floating-menu${menuOpen ? ' is-open' : ''}`} aria-label="Mobile navigation" inert={!menuOpen}><a href="/properties">Properties</a><a href="/calculator">Calculator</a><a href="/blog">Blog</a><a href="/about">About</a><a href="/properties/compare">Compare</a><a href="/contact">Contact</a><div className="floating-menu-theme"><span>Appearance</span><ThemeToggle /></div></nav></header>
 }
 
-export function SiteFooter() {
-  return <SkylineFooter />
-}
-
 function PageShell({ eyebrow, title, description, children }: { eyebrow: string; title: string; description: string; children: ReactNode }) {
-  return <><SiteHeader /><main className="reference-main"><section className="page-intro"><p className="section-kicker">{eyebrow}</p><h1>{title}</h1><p>{description}</p></section><Reveal>{children}</Reveal></main><SiteFooter /></>
+  return <><SiteHeader /><main className="reference-main"><section className="page-intro"><p className="section-kicker">{eyebrow}</p><h1>{title}</h1><p>{description}</p></section><Reveal>{children}</Reveal></main></>
 }
 
 function PropertiesPage() {
-  return <><SiteHeader /><main className="reference-main"><PropertiesSection /></main><SiteFooter /></>
+  return <><SiteHeader /><main className="reference-main"><PropertiesSection /></main></>
 }
 
 export function PropertiesSection({ id, embedded = false }: { id?: string; embedded?: boolean }) { return <CmsPropertiesSection id={id} embedded={embedded} /> }
