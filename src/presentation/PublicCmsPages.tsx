@@ -84,7 +84,13 @@ export function CmsPropertiesSection({
   );
   const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
   const pageListings = visible.slice((page - 1) * pageSize, page * pageSize);
+  const catalogRef = useRef<HTMLElement>(null);
   useEffect(() => { setPage(1); }, [search, region, type, price, sort, pageSize, embedded]);
+  useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
+  const changePage = (nextPage: number) => {
+    setPage(nextPage);
+    catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   const Heading = embedded ? "h2" : "h1";
   const featured = embedded && synced
     ? listings.filter((item) => item.status === "published" && item.featured && !item.isDemo && item.image).slice(0, 3)
@@ -115,9 +121,10 @@ export function CmsPropertiesSection({
       </section>}
       {embedded && ready && featured.length === 0 && <p className="intro-mobile-featured-empty">Featured listings will appear here when verified properties are published.</p>}
       <div className="catalog-reveal">
-        <section className="catalog-toolbar">
-          <div className="catalog-search-row"><label className="catalog-search"><Icon name="search" /><span className="sr-only">Search properties</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search properties, cities, or areas" /></label><div className="catalog-view-toggle" role="group" aria-label="Property view"><button type="button" aria-pressed={viewMode === 'standard'} onClick={() => setViewMode('standard')}><Icon name="list" size={16} /> Standard</button><button type="button" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')}><Icon name="grid" size={16} /> Grid</button></div></div>
+        <section ref={catalogRef} className="catalog-toolbar">
+          <div className="catalog-search-row"><div className="catalog-heading"><img src="/favicon.svg" alt="" /><div><span className="catalog-kicker">Property catalog</span><strong>Find a place that fits</strong></div></div><div className="catalog-view-toggle" role="group" aria-label="Property view"><button type="button" aria-pressed={viewMode === 'standard'} onClick={() => setViewMode('standard')}><Icon name="list" size={16} /> Standard</button><button type="button" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')}><Icon name="grid" size={16} /> Grid</button></div></div>
 +          <div className="catalog-selects">
+            <label className="catalog-search-inline"><span>Search</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Property, city, or area" /></label>
             <label>
               Area
               <select
@@ -217,7 +224,7 @@ export function CmsPropertiesSection({
               </p>
             </div>
           )}
-          {totalPages > 1 && <nav className="catalog-pagination" aria-label="Property pages"><button type="button" disabled={page === 1} onClick={() => setPage((current) => current - 1)}>Previous</button><span>Page {page} of {totalPages}</span><button type="button" disabled={page === totalPages} onClick={() => setPage((current) => current + 1)}>Next</button></nav>}
+          {totalPages > 1 && <nav className="catalog-pagination" aria-label="Property pages"><button type="button" disabled={page === 1} onClick={() => changePage(page - 1)}>Previous</button><span>Page {page} of {totalPages}</span><button type="button" disabled={page === totalPages} onClick={() => changePage(page + 1)}>Next</button></nav>}
         </section>
       </div>
     </div>
