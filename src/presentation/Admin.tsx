@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Listing } from "../domain/listings";
 import { formatPeso } from "../domain/listings";
+import { publicationError } from "../domain/publication.mjs";
 import {
   type Article,
   type CmsData,
   newId,
-  readCms,
-  refreshCms,
+  readAdminCms,
+  refreshAdminCms,
+  clearAdminCms,
   slugify,
   subscribeCms,
   updateCms,
@@ -58,7 +60,7 @@ export default function Admin() {
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [section, setSection] = useState<Section>("overview");
-  const [data, setData] = useState<CmsData>(readCms);
+  const [data, setData] = useState<CmsData>(readAdminCms);
   const [listing, setListing] = useState<Listing | null>(null);
   const [article, setArticle] = useState<Article | null>(null);
   const [notice, setNotice] = useState("");
@@ -141,17 +143,17 @@ export default function Admin() {
         .finally(() => { if (active) setCheckingSession(false); });
     }
     const onFocus = () => {
-      if (loggedIn) void refreshCms();
+      if (loggedIn) void refreshAdminCms().then(ok => { if (active && !ok) setNotice('Could not refresh CMS. Refocus to retry.'); });
     };
     window.addEventListener("focus", onFocus);
-    const unsubscribe = subscribeCms(() => setData(readCms()));
+    const unsubscribe = subscribeCms(() => setData(readAdminCms()));
+    onFocus();
     return () => {
       active = false;
       window.removeEventListener("focus", onFocus);
       unsubscribe();
     };
   }, [loggedIn]);
-  useEffect(() => { if (loggedIn) void refreshCms(); }, [loggedIn]);
   const notify = (message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(""), 4000);
@@ -180,6 +182,7 @@ export default function Admin() {
     if (!listing || uploadRef.current || savingListing) return;
     const clean = {
       ...listing,
+      reviewed: listing.reviewed === true,
       featured: listing.status === "published" && listing.featured,
       title: listing.title.trim(),
       location: listing.location.trim(),
@@ -189,15 +192,9 @@ export default function Admin() {
       imageAlt: listing.imageAlt.trim(),
       images: Array.from(new Set([...(listing.images || []), listing.image].map((image) => image.trim()).filter(Boolean))),
     };
-    if (
-      clean.status === "published" &&
-      (!clean.title ||
-        !clean.location ||
-        !clean.summary ||
-        !clean.image ||
-        clean.price <= 0)
-    ) {
-      notify("To publish, add a title, location, summary, price, and image.");
+    const error = clean.status === 'published' && publicationError(clean);
+    if (error) {
+      notify(error);
       return;
     }
     try {
@@ -353,7 +350,7 @@ export default function Admin() {
           body: JSON.stringify({ status }),
         });
         if (!response.ok) throw new Error("Could not update inquiry");
-        if (!await refreshCms()) throw new Error("Could not refresh inquiries");
+        if (!await refreshAdminCms()) throw new Error("Could not refresh inquiries");
       }
     } catch {
       notify("Could not update the inquiry. Refresh and try again.");
@@ -471,7 +468,7 @@ export default function Admin() {
               if (import.meta.env.DEV) window.sessionStorage.removeItem('kb-admin-demo');
               else await fetch('/api/auth/logout', { method: 'POST' });
               setLoggedIn(false);
-              void refreshCms();
+              clearAdminCms();
             }}
           >
             Sign out
@@ -602,7 +599,7 @@ export default function Admin() {
                     </h1>
                   </div>
                 </div>
-                <form className="cms-editor" onSubmit={saveListing}>
+                <form className="cms-editor" noValidate onSubmit={saveListing}>
                   <div className="cms-fields">
                     <label className="wide">
                       Property title
@@ -811,6 +808,14 @@ export default function Admin() {
                     <label className="cms-check">
                       <input
                         type="checkbox"
+                        checked={listing.reviewed === true}
+                        onChange={(e) => setListing({ ...listing, reviewed: e.target.checked })}
+                      />{" "}
+                      Reviewed for publication
+                    </label>
+                    <label className="cms-check">
+                      <input
+                        type="checkbox"
                         checked={Boolean(listing.isDemo)}
                         onChange={(e) =>
                           setListing({ ...listing, isDemo: e.target.checked })
@@ -911,6 +916,7 @@ export default function Admin() {
                             {formatPeso(item.price)}
                           </span>
                           {item.isDemo && <small>Sample data</small>}
+                          {item.status === 'published' && publicationError(item) && <small>Hidden: {publicationError(item)}</small>}
                         </div>
                         <span className={`cms-status status-${item.status}`}>
                           {item.status}
@@ -1105,6 +1111,7 @@ export default function Admin() {
                           {item.subject} ·{" "}
                           {new Date(item.createdAt).toLocaleString("en-PH")}
                         </p>
+                        {item.listingId && <p>Property ID: {item.listingId}</p>}
                         <p>{item.message}</p>
                         <div className="cms-inquiry-links">
                           <a href={`mailto:${item.email}`}>{item.email}</a>

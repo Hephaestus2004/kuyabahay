@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { contactDetails } from '../adapters/directContactAdapter'
-import { useCases } from '../composition/container'
+import { useCms } from './PublicCmsPages'
 import { Icon } from './Icon'
 import { Logo } from './Logo'
 import './skylineFooter.css'
@@ -52,6 +51,7 @@ function drawScene(width: number, height: number) {
 }
 
 export function SkylineFooter() {
+  const { contact, synced } = useCms()
   const footerRef = useRef<HTMLElement>(null)
   const sceneRef = useRef<SVGSVGElement>(null)
 
@@ -118,7 +118,11 @@ export function SkylineFooter() {
         <nav className="kb-links" aria-label="Footer">
           <div><h2>Quick Links</h2><a href="/blog">Blog</a><a href="/about">About</a><a href="/contact">Contact Us</a></div>
           <div><h2>Services</h2><a href="/properties">Browse properties</a><a href="/calculator">Mortgage calculator</a></div>
-          <div><h2>Contact Kuya Bahay</h2><a href={useCases.callKuyaBahay()}><Icon name="phone" size={15} /> {contactDetails.phone}</a><a href={`mailto:${contactDetails.email}`}>{contactDetails.email}</a></div>
+          <div><h2>Contact Kuya Bahay</h2>
+            {synced && contact.phone && <a href={`tel:${contact.phone}`}><Icon name="phone" size={15} /> {contact.phone}</a>}
+            {synced && contact.email && <a href={`mailto:${contact.email}`}>{contact.email}</a>}
+            {(!synced || (!contact.phone && !contact.email)) && <a href="/contact">Send a message</a>}
+          </div>
         </nav>
       </div>
     </div>

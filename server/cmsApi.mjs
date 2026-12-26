@@ -1,10 +1,22 @@
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { inquiryFields, invalidPublication, publicListings } from '../src/domain/publication.mjs';
 
 const dataDir = join(process.cwd(), ".data");
 const dataPath = join(dataDir, "cms.json");
 const maxBytes = 2_000_000;
+let writes = Promise.resolve();
+
+async function load() {
+  try {
+    return JSON.parse(await readFile(dataPath, 'utf8'));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return { listings: [], articles: [], inquiries: [], subscribers: [],
+      contact: { phone: '+639171234567', email: 'hello@kuyabahay.com', whatsapp: '+639171234567', about: '' } };
+  }
+}
 
 function send(response, status, data) {
   response.writeHead(status, {
@@ -110,7 +122,8 @@ export async function handleCms(request, response, next) {
       return true;
     }
   }
-  if (pathname !== "/api/cms") {
+  const inquiry = pathname === '/api/inquiries' && request.method === 'POST';
+  if (pathname !== "/api/cms" && !inquiry) {
     next?.();
     return false;
   }
@@ -120,21 +133,22 @@ export async function handleCms(request, response, next) {
   }
   try {
     if (request.method === "GET") {
-      try {
-        send(response, 200, JSON.parse(await readFile(dataPath, "utf8")));
-      } catch (error) {
-        if (error.code === "ENOENT")
-          send(response, 404, { error: "Not initialized" });
-        else throw error;
+      const { revision = 1, ...data } = await load();
+      if (request.headers['x-cms-view'] === 'admin') {
+        response.setHeader('X-CMS-Revision', String(revision));
+        send(response, 200, data);
+      } else {
+        send(response, 200, { listings: publicListings(data.listings), contact: data.contact,
+          articles: data.articles.filter(article => article.status === 'published'), inquiries: [], subscribers: [] });
       }
       return true;
     }
-    if (request.method === "PUT") {
+    if (request.method === "PUT" || inquiry) {
       const chunks = [];
       let size = 0;
       for await (const part of request) {
         size += part.length;
-        if (size > maxBytes) {
+        if (size > (inquiry ? 20_000 : maxBytes)) {
           send(response, 413, {
             error: "Content exceeds preview storage limit",
           });
@@ -142,31 +156,49 @@ export async function handleCms(request, response, next) {
         }
         chunks.push(part);
       }
-      const data = JSON.parse(
+      const input = JSON.parse(
         new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)),
       );
-      if (
-        !data ||
-        !Array.isArray(data.listings) ||
-        !Array.isArray(data.articles) ||
-        !Array.isArray(data.inquiries) ||
-        !data.contact ||
-        !Array.isArray(data.subscribers)
+      if (!inquiry && (
+        !input ||
+        !Array.isArray(input.listings) ||
+        !Array.isArray(input.articles) ||
+        !Array.isArray(input.inquiries) ||
+        !input.contact ||
+        !Array.isArray(input.subscribers))
       ) {
         send(response, 400, { error: "Invalid CMS data" });
         return true;
       }
-      await mkdir(dataDir, { recursive: true });
-      const tempPath = `${dataPath}.${randomUUID()}.tmp`;
-      try {
-        await writeFile(tempPath, JSON.stringify(data, null, 2), { flag: "wx" });
-        await rename(tempPath, dataPath);
-      } finally {
-        await unlink(tempPath).catch((error) => {
-          if (error.code !== "ENOENT") throw error;
-        });
-      }
-      send(response, 200, { ok: true });
+      // Serialize read-modify-write operations so simultaneous inquiries aren't lost.
+      const write = writes.then(async () => {
+        const current = await load();
+        const revision = current.revision ?? 1;
+        const data = inquiry ? current : input;
+        if (inquiry) {
+          const fields = inquiryFields(input, current.listings);
+          if (!fields) return send(response, 400, { error: 'Invalid inquiry or unavailable property.' });
+          data.inquiries.unshift({ ...fields, id: randomUUID(), status: 'new', createdAt: new Date().toISOString() });
+        } else {
+          if (Number(request.headers['x-cms-revision']) !== revision) return send(response, 409, { error: 'Content changed' });
+          const error = invalidPublication(data.listings, current.listings);
+          if (error) return send(response, 400, { error });
+        }
+        data.revision = revision + 1;
+        await mkdir(dataDir, { recursive: true });
+        const tempPath = `${dataPath}.${randomUUID()}.tmp`;
+        try {
+          await writeFile(tempPath, JSON.stringify(data, null, 2), { flag: 'wx' });
+          await rename(tempPath, dataPath);
+        } finally {
+          await unlink(tempPath).catch((error) => {
+            if (error.code !== 'ENOENT') throw error;
+          });
+        }
+        send(response, inquiry ? 201 : 200, { ok: true });
+      });
+      writes = write.catch(() => {});
+      await write;
       return true;
     }
     send(response, 405, { error: "Method not allowed" });

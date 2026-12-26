@@ -19,6 +19,7 @@ export type Listing = {
   status: 'draft' | 'published' | 'reserved' | 'sold' | 'archived'
   summary: string
   isDemo?: boolean
+  reviewed?: boolean
 }
 
 export type ListingQuery = {

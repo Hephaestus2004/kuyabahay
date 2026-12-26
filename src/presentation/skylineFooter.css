@@ -36,4 +36,5 @@
 @keyframes kb-drift { to { transform: translateX(60px); } }
 @media (max-width: 900px) { .kb-content { grid-template-columns: 1fr; gap: 20px; } }
 @media (max-width: 480px) { .kb-content { padding-right: 20px; padding-left: 20px; } .kb-links { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; } .kb-links > div:last-child { grid-column: 1 / -1; } .kb-links a { font-size: 12px; } .kb-legal { flex-wrap: wrap; } }
+.kb-footer .kb-links a, .kb-legal { font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .kb-footer *, .kb-footer *::before, .kb-footer *::after { animation: none !important; transition: none !important; } }

@@ -1,5 +1,5 @@
 import type { Listing } from "../domain/listings";
-import { sampleListings } from "./inMemoryListingRepository";
+import { publicListings } from "../domain/publication.mjs";
 
 export type Article = {
   id: string;
@@ -38,7 +38,7 @@ export type CmsData = {
 
 const eventName = "kuya-bahay-cms-change";
 const seed: CmsData = {
-  listings: sampleListings.map((listing) => ({ ...listing, isDemo: true })),
+  listings: [],
   articles: [],
   inquiries: [],
   subscribers: [],
@@ -51,25 +51,79 @@ const seed: CmsData = {
   },
 };
 
-let cached = structuredClone(seed);
-export function readCms(): CmsData { return cached; }
+type Status = 'loading' | 'success' | 'empty' | 'error' | 'stale';
+function snapshot(data: CmsData, status: Status) {
+  return { ...data, status, ready: status !== 'loading', synced: status === 'success' || status === 'empty', retry: refreshCms };
+}
+let cached = snapshot(seed, 'loading');
+let admin = seed;
+export function readCms() { return cached; }
+export function readAdminCms() { return admin; }
 
-function cacheCms(data: CmsData) {
-  cached = data;
+function emit() {
   window.dispatchEvent(new Event(eventName));
 }
 
-export async function refreshCms() {
-  try {
-    const response = await fetch("/api/cms", { cache: "no-store" });
-    if (!response.ok) return false;
-    const data = (await response.json()) as CmsData;
+function cacheCms(data: CmsData) {
+  const listings = publicListings(data.listings);
+  const articles = data.articles.filter(item => item.status === 'published');
+  cached = snapshot({ ...seed, listings, articles, contact: data.contact }, listings.length ? 'success' : 'empty');
+  emit();
+}
+
+async function loadCms(privateView: boolean) {
+  const response = await fetch('/api/cms', {
+    cache: 'no-store', signal: AbortSignal.timeout(12000),
+    credentials: privateView ? 'same-origin' : 'omit',
+    headers: privateView ? { 'X-CMS-View': 'admin' } : {},
+  });
+  const revision = response.headers.get('X-CMS-Revision');
+  if (!response.ok || (privateView && !revision)) throw new Error('Could not load CMS data');
+  const data: CmsData = await response.json();
+  if (!Array.isArray(data.listings) || !Array.isArray(data.articles) ||
+      !data.contact || !['email', 'phone', 'whatsapp', 'about'].every(key => typeof data.contact[key as keyof ContactProfile] === 'string') ||
+      (privateView && (!Array.isArray(data.inquiries) || !Array.isArray(data.subscribers)))) throw new Error('Invalid CMS data');
+  return { data, revision };
+}
+
+let pending: Promise<boolean> | undefined;
+export function refreshCms(): Promise<boolean> {
+  if (pending) return pending;
+  const stale = cached.synced || cached.status === 'stale';
+  const request = loadCms(false).then(({ data }) => {
+    if (pending !== request) return false;
     cacheCms(data);
     return true;
-  } catch {
-    /* local preview remains available if the API is offline */
+  }).catch(() => {
+    if (pending === request) {
+      cached = snapshot(seed, stale ? 'stale' : 'error');
+      emit();
+    }
     return false;
-  }
+  }).finally(() => { if (pending === request) pending = undefined; });
+  pending = request;
+  cached = snapshot(seed, 'loading');
+  emit();
+  return request;
+}
+
+let adminRequest: Promise<boolean> | undefined;
+export function refreshAdminCms(): Promise<boolean> {
+  if (adminRequest) return adminRequest;
+  const request = loadCms(true).then(({ data }) => {
+    if (adminRequest !== request) return false;
+    admin = data;
+    emit();
+    return true;
+  }).catch(() => false).finally(() => { if (adminRequest === request) adminRequest = undefined; });
+  adminRequest = request;
+  return request;
+}
+
+export function clearAdminCms() {
+  adminRequest = undefined;
+  admin = seed;
+  emit();
 }
 
 export async function writeCms(data: CmsData, revision: string) {
@@ -79,6 +133,8 @@ export async function writeCms(data: CmsData, revision: string) {
     body: JSON.stringify(data),
   });
   if (!response.ok) throw new Error(response.status === 409 ? "Content changed" : "Could not save CMS data");
+  pending = adminRequest = undefined;
+  admin = data;
   cacheCms(data);
 }
 
@@ -91,11 +147,9 @@ export function subscribeCms(callback: () => void) {
 
 export async function updateCms(change: (data: CmsData) => CmsData) {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const response = await fetch("/api/cms", { cache: "no-store" });
-    if (!response.ok && !(import.meta.env.DEV && response.status === 404)) throw new Error("Could not load CMS data");
-    const revision = response.headers.get("X-CMS-Revision") || "1";
-    const data = change(response.ok ? (await response.json()) as CmsData : readCms());
-    try { await writeCms(data, revision); return data; }
+    const { data: current, revision } = await loadCms(true);
+    const data = change(current);
+    try { await writeCms(data, revision!); return data; }
     catch (error) { if (attempt || !(error instanceof Error && error.message === "Content changed")) throw error; }
   }
   throw new Error("Could not save CMS data");

@@ -1,9 +1,9 @@
-import { sampleListings } from '../../src/adapters/sampleListings'
+import { inquiryFields, invalidPublication, publicListings } from '../../src/domain/publication.mjs'
 
 type Env = { DB: D1Database; MEDIA: R2Bucket; ADMIN_EMAIL: string; ADMIN_PASSWORD: string; SESSION_SECRET: string }
 type CmsData = { listings: Record<string, unknown>[]; articles: Record<string, unknown>[]; contact: { phone: string; email: string; whatsapp: string; about: string } }
 const seed: CmsData = {
-  listings: sampleListings.map((item) => ({ ...item, isDemo: true })), articles: [],
+  listings: [], articles: [],
   contact: { phone: '+639171234567', email: 'hello@kuyabahay.com', whatsapp: '+639171234567', about: 'Kuya Bahay is here to make the search less overwhelming: clearer listings, honest context, and a direct line to someone who can help you think through the next step.' },
 }
 const json = (data: unknown, status = 200, headers: HeadersInit = {}) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } })
@@ -37,18 +37,14 @@ async function equalPassword(actual: string, expected: string) {
   return difference === 0
 }
 async function state(env: Env): Promise<{ data: CmsData; revision: number }> {
-  await env.DB.prepare('INSERT OR IGNORE INTO cms_state (id, data, revision) VALUES (1, ?, 1)').bind(JSON.stringify(seed)).run()
-  const row = await env.DB.prepare('SELECT data, revision FROM cms_state WHERE id = 1').first<{ data: string; revision: number }>()
+  const read = () => env.DB.prepare('SELECT data, revision FROM cms_state WHERE id = 1').first<{ data: string; revision: number }>()
+  let row = await read()
+  if (!row) {
+    await env.DB.prepare('INSERT OR IGNORE INTO cms_state (id, data, revision) VALUES (1, ?, 1)').bind(JSON.stringify(seed)).run()
+    row = await read()
+  }
   if (!row) throw new Error('CMS unavailable')
   const data = JSON.parse(row.data) as CmsData
-  const existingIds = new Set(data.listings.map((listing) => listing.id))
-  const missingSamples = seed.listings.filter((listing) => !existingIds.has(listing.id))
-  if (missingSamples.length) {
-    data.listings.push(...missingSamples)
-    await env.DB.prepare('UPDATE cms_state SET data = ?, revision = revision + 1 WHERE id = 1 AND revision = ?')
-      .bind(JSON.stringify(data), row.revision).run()
-    return { data, revision: row.revision + 1 }
-  }
   return { data, revision: row.revision }
 }
 async function body(request: Request, limit = 20_000) {
@@ -63,7 +59,7 @@ function validListing(value: unknown) {
   if (!object(value)) return false
   return ['id', 'title', 'location', 'city', 'image', 'imageAlt', 'summary'].every((key) => typeof value[key] === 'string')
     && (value.images === undefined || Array.isArray(value.images) && value.images.length <= 30 && value.images.every((image) => typeof image === 'string'))
-    && ['price', 'bedrooms', 'bathrooms', 'area'].every((key) => typeof value[key] === 'number' && Number.isFinite(value[key]) && (value[key] as number) >= 0)
+    && ['price', 'bedrooms', 'bathrooms', 'area'].every((key) => Number.isFinite(value[key]) || (value.type === 'lot' && ['bedrooms', 'bathrooms'].includes(key) && value[key] === undefined))
     && ['house', 'condo', 'lot'].includes(value.type as string) && ['sale', 'rent'].includes(value.transaction as string)
     && ['draft', 'published', 'reserved', 'sold', 'archived'].includes(value.status as string)
     && typeof value.featured === 'boolean' && (value.isDemo === undefined || typeof value.isDemo === 'boolean')
@@ -120,7 +116,7 @@ export default {
           return json({ ...current.data, inquiries: inquiries.results.map((row) => JSON.parse(row.data)),
             subscribers: subscribers.results.map((row) => row.email) }, 200, { 'X-CMS-Revision': String(current.revision) })
         }
-        return json({ listings: current.data.listings.filter((item) => item.status === 'published'),
+        return json({ listings: publicListings(current.data.listings),
           articles: current.data.articles.filter((item) => item.status === 'published'), contact: current.data.contact,
           inquiries: [], subscribers: [] })
       }
@@ -130,6 +126,10 @@ export default {
         if (!validCms(next)) return bad('Invalid CMS data')
         const revision = Number(request.headers.get('X-CMS-Revision'))
         if (!Number.isSafeInteger(revision) || revision < 1) return bad('Missing CMS revision')
+        const current = await state(env)
+        if (revision !== current.revision) return bad('Content changed. Refresh and retry.', 409)
+        const error = invalidPublication(next.listings, current.data.listings)
+        if (error) return bad(error)
         if (next.inquiries?.length) {
           const changed = await env.DB.prepare(`SELECT 1 FROM inquiries AS saved
             JOIN json_each(?) AS incoming ON json_extract(incoming.value, '$.id') = saved.inquiry_id
@@ -173,10 +173,9 @@ export default {
       if (path === '/api/inquiries' && request.method === 'POST') {
         const input = await body(request) as unknown
         if (!object(input)) return bad('Invalid inquiry.')
-        const str = (key: string, max: number) => typeof input[key] === 'string' ? (input[key] as string).trim().slice(0, max) : ''
-        const name = str('name', 120), email = str('email', 254), message = str('message', 5000)
-        if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !message) return bad('Name, email, and message are required.')
-        const entry = { id: crypto.randomUUID(), name, email, phone: str('phone', 50), subject: str('subject', 120), message, status: 'new', createdAt: new Date().toISOString() }
+        const fields = inquiryFields(input, input.listingId === undefined ? [] : (await state(env)).data.listings)
+        if (!fields) return bad('Invalid inquiry or unavailable property.')
+        const entry = { id: crypto.randomUUID(), ...fields, status: 'new', createdAt: new Date().toISOString() }
         await env.DB.prepare('INSERT INTO inquiries (inquiry_id, data) VALUES (?, ?)').bind(entry.id, JSON.stringify(entry)).run()
         return json({ ok: true }, 201)
       }

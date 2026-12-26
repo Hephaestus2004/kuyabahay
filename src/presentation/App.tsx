@@ -1,72 +1,41 @@
-import { FormEvent, useEffect, useState } from 'react'
-import type { Listing } from '../domain/listings'
-import { formatPeso } from '../domain/listings'
-import { readCms, refreshCms, subscribeCms } from '../adapters/localCmsStore'
-import Admin from './Admin'
-import { useCms } from './PublicCmsPages'
-import { toggleComparison, useComparisonIds } from './comparison'
-import { useCases } from '../composition/container'
-import { Icon } from './Icon'
-import { Logo } from './Logo'
-import { Reveal } from './Reveal'
+import { lazy, Suspense, useEffect } from 'react'
+import { LandingPage } from './LandingPage'
 import { SecondaryPage } from './pages'
-import { ThemeToggle } from './ThemeToggle'
-import { PropertyIntro } from './PropertyIntro'
 import { SkylineFooter } from './SkylineFooter'
 import './styles.css'
 
-function ListingCard({ listing }: { listing: Listing }) {
-  const comparisonIds = useComparisonIds()
-  return <article className="listing-card">
-    <div className="listing-image-wrap"><img src={listing.image} alt={listing.imageAlt} loading="lazy" />{listing.isDemo && <span className="listing-badge">Sample listing</span>}<span className="listing-type">{listing.transaction === 'sale' ? 'For sale' : 'For rent'}</span></div>
-    <div className="listing-content"><div className="listing-heading"><div><p className="listing-location">{listing.location}</p><h3>{listing.title}</h3></div><strong>{formatPeso(listing.price)}</strong></div><p className="listing-summary">{listing.summary}</p><div className="listing-meta" aria-label="Property details">{listing.type !== 'lot' && <span><Icon name="bed" /> {listing.bedrooms} beds</span>}{listing.type !== 'lot' && <span><Icon name="bath" /> {listing.bathrooms} baths</span>}<span><Icon name="area" /> {listing.area} sqm</span></div><a className="text-link listing-inquiry" href={useCases.messageKuyaBahay(listing)} target="_blank" rel="noreferrer">Ask about this place <Icon name="arrow" size={16} /></a><button className="compare-toggle" type="button" aria-pressed={comparisonIds.includes(listing.id)} disabled={!comparisonIds.includes(listing.id) && comparisonIds.length >= 3} onClick={() => toggleComparison(listing.id)}>{comparisonIds.includes(listing.id) ? 'Remove from comparison' : 'Add to comparison'}</button></div>
-  </article>
-}
-
-function HomePage() {
-  const { contact } = useCms()
-  const [listings, setListings] = useState<Listing[]>([])
-  const [email, setEmail] = useState('')
-  const [newsletterState, setNewsletterState] = useState<'idle' | 'success' | 'error'>('idle')
-  const [menuOpen, setMenuOpen] = useState(false)
-  useEffect(() => {
-    const refresh = () => {
-      const data = readCms()
-      setListings(data.listings.filter((item) => item.status === 'published' && item.featured && !item.isDemo && item.image).slice(0, 3))
-    }
-    void refreshCms().then(refresh)
-    refresh()
-    return subscribeCms(refresh)
-  }, [])
-  useEffect(() => {
-    if (!menuOpen) return
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [menuOpen])
-  const handleNewsletter = async (event: FormEvent) => { event.preventDefault(); try { await useCases.subscribeToNewsletter(email); setNewsletterState('success'); setEmail('') } catch { setNewsletterState('error') } }
-
-  return <div className="site-shell">
-    <header className="site-header"><a className="brand" href="#top" aria-label="Kuya Bahay home"><Logo /></a><button className="menu-toggle" type="button" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="home-mobile-menu" onClick={() => setMenuOpen(!menuOpen)}><Icon name={menuOpen ? 'close' : 'menu'} size={22} /></button><nav id="home-mobile-menu" className={menuOpen ? 'main-nav is-open' : 'main-nav'} aria-label="Primary navigation"><a href="/properties">Properties</a><a href="/calculator">Calculator</a><a href="/blog">Blog</a><a href="/about">About</a><a className="mobile-nav-extra" href="/properties/compare">Compare</a><a className="mobile-nav-extra" href="/contact">Contact</a><div className="mobile-nav-extra floating-menu-theme"><span>Appearance</span><ThemeToggle /></div></nav><div className="home-tools"><a href="/properties/compare">Compare</a><ThemeToggle /></div><a className="header-contact" href={useCases.callKuyaBahay()}><Icon name="phone" size={16} /> Call Kuya</a></header>
-    <main id="top">
-      <Reveal><section className="listings-section" id="listings" aria-labelledby="listings-heading"><div className="section-heading"><div><h2 id="listings-heading">Places worth a closer look.</h2></div><span className="result-count">{listings.length} {listings.length === 1 ? 'listing' : 'listings'}</span></div>{listings.length > 0 ? <div className="listing-grid">{listings.map((listing) => <ListingCard key={listing.id} listing={listing} />)}</div> : <div className="empty-state"><h3>Nothing matches those filters yet.</h3><p>Try a wider area or clear one of your filters. Kuya Bahay can also help you search by hand.</p><a className="button button-dark" href="/properties">Browse all properties</a></div>}{listings.some((listing) => listing.isDemo) && <p className="sample-note">Sample listings are synthetic demo content. Replace them with verified inventory before launch.</p>}</section></Reveal>
-      <Reveal><section className="story-section" id="about"><div className="story-image"><img src="/images/story-home.webp" alt="A welcoming home exterior with a small garden" loading="lazy" decoding="async" /><span className="story-stamp">KB</span></div><div className="story-copy"><h2>Property searching should still feel personal.</h2><p>{contact.about}</p><a className="text-link" href={useCases.messageKuyaBahay()} target="_blank" rel="noreferrer">Talk to Kuya Bahay <Icon name="arrow" size={16} /></a></div></section></Reveal>
-      <Reveal><section className="steps-section" id="how-it-works" aria-labelledby="steps-heading"><div className="section-intro"><h2 id="steps-heading">From shortlist to hello.</h2></div><div className="steps-list"><div><h3>Explore</h3><p>Browse a focused set of places with the details that help you decide if it is worth a closer look.</p></div><div><h3>Ask</h3><p>Send a message or call directly, with the listing already attached to your question.</p></div><div><h3>Move forward</h3><p>Get practical guidance on viewing, next steps, and whether the place fits your plans.</p></div></div></section></Reveal>
-      <Reveal><section className="newsletter-section" id="newsletter"><div><h2>Good places, when they appear.</h2><p>Get occasional new-listing notes and practical property updates from Kuya Bahay.</p></div><form onSubmit={handleNewsletter}><label className="sr-only" htmlFor="newsletter-email">Email address</label><input id="newsletter-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Your email address" required /><button className="button button-light" type="submit">Subscribe <Icon name="arrow" size={16} /></button>{newsletterState === 'success' && <span className="form-status success"><Icon name="check" size={15} /> Youâ€™re on the list.</span>}{newsletterState === 'error' && <span className="form-status error">Please enter a valid email.</span>}</form></section></Reveal>
-    </main>
-  </div>
+const Admin = lazy(() => import('./Admin'))
+const titles: Record<string, string> = {
+  '/properties': 'Properties', '/blog': 'Journal', '/about': 'About',
+  '/calculator': 'Mortgage calculator', '/contact': 'Contact', '/map': 'Property map',
+  '/properties/compare': 'Compare properties', '/admin': 'Admin', '/login': 'Admin login',
+  '/privacy-policy': 'Privacy policy', '/terms-of-service': 'Terms of service', '/cookie-policy': 'Cookie policy',
 }
 
 export default function App() {
-  const path = window.location.pathname
-  const normalizedPath = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
-  useEffect(() => { document.title = ({ '/': 'Kuya Bahay | Find a place that feels right', '/properties': 'Properties | Kuya Bahay', '/blog': 'Journal | Kuya Bahay', '/about': 'About | Kuya Bahay', '/calculator': 'Mortgage Calculator | Kuya Bahay', '/contact': 'Contact | Kuya Bahay', '/map': 'Property Map | Kuya Bahay', '/properties/compare': 'Compare Properties | Kuya Bahay', '/admin': 'Admin Login | Kuya Bahay', '/login': 'Admin Login | Kuya Bahay' } as Record<string, string>)[normalizedPath] ?? 'Kuya Bahay | Find a place that feels right' }, [normalizedPath])
-  if (normalizedPath === '/admin' || normalizedPath === '/login') return <Admin />
-  const page = normalizedPath === '/' || normalizedPath === ''
-    ? <PropertyIntro />
-    : normalizedPath === '/home'
-      ? <HomePage />
-      : <SecondaryPage path={normalizedPath} />
-  return <>{page}<SkylineFooter /></>
-}
+  const path = window.location.pathname.replace(/\/$/, '') || '/'
+  const home = path === '/' || path === '/home' || path === '/property-intro.html'
+  const admin = path === '/admin' || path === '/login'
+  useEffect(() => {
+    const title = titles[path] ?? (path.startsWith('/properties/') ? 'Property details' : 'Kuya Bahay')
+    document.title = home ? 'Kuya Bahay | Find a place to call yours' : `${title} | Kuya Bahay`
+    if (home && window.location.hash === '#properties') window.location.replace('/properties')
+  }, [home, path])
 
+  if (admin) return <Suspense fallback={<p role="status">Loading admin...</p>}><Admin /></Suspense>
+  return <div className="public-site">
+    <a className="skip-link" href="#content" onClick={event => {
+      const main = document.querySelector('main')
+      if (main) {
+        event.preventDefault()
+        main.tabIndex = -1
+        main.focus()
+        main.scrollIntoView()
+      }
+    }}>Skip to content</a>
+    <Suspense fallback={<main role="status">Loading page...</main>}>
+      {home ? <LandingPage /> : <SecondaryPage path={path} />}
+    </Suspense>
+    <SkylineFooter />
+  </div>
+}
